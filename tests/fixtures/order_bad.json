@@ -1,0 +1,12 @@
+{
+  "orderId": "ORD-10483",
+  "customerId": "CUS-221",
+  "status": "lost",
+  "orderedAt": "2026-09-21T09:00:00+05:30",
+  "items": [
+    {"sku": "EL-CH-010", "name": "Charger", "category": "electronics",
+     "price": "-5", "quantity": 0, "opened": false, "clearance": false},
+    {"sku": "AP-SK-002", "name": "Socks", "category": "toys",
+     "price": "199.00", "quantity": 3, "opened": false, "clearance": false}
+  ]
+}
