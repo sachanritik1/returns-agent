@@ -1,0 +1,40 @@
+[
+  {
+    "orderId": "ORD-2001",
+    "customerId": "CUS-221",
+    "status": "delivered",
+    "orderedAt": "2026-08-01T10:00:00+05:30",
+    "deliveredAt": "2026-08-05T15:00:00+05:30",
+    "items": [{"sku": "HM-LM-112", "name": "Desk Lamp", "category": "home"}]
+  },
+  {
+    "orderId": "ORD-2002",
+    "customerId": "CUS-221",
+    "status": "delivered",
+    "orderedAt": "2026-09-20T10:15:00+05:30",
+    "deliveredAt": "2026-09-24T18:40:00+05:30",
+    "items": [{"sku": "EL-HP-200", "name": "Wireless Headphones", "category": "electronics"}]
+  },
+  {
+    "orderId": "ORD-2003",
+    "customerId": "CUS-221",
+    "status": "shipped",
+    "orderedAt": "2026-11-10T12:00:00+05:30",
+    "items": [{"sku": "AP-TS-031", "name": "Cotton T-shirt", "category": "apparel"}]
+  },
+  {
+    "orderId": "ORD-2004",
+    "customerId": "CUS-305",
+    "status": "delivered",
+    "orderedAt": "2026-10-02T09:30:00+05:30",
+    "deliveredAt": "2026-10-06T11:00:00+05:30",
+    "items": [{"sku": "EL-CH-010", "name": "Charger", "category": "electronics"}]
+  },
+  {
+    "orderId": "ORD-2005",
+    "customerId": "CUS-305",
+    "status": "pending",
+    "orderedAt": "2026-11-20T18:00:00+05:30",
+    "items": [{"sku": "HM-CU-007", "name": "Cushion", "category": "home"}]
+  }
+]
