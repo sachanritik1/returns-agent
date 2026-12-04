@@ -15,8 +15,6 @@ class OrderRepository:
     """In-memory store of orders. A customer can only ever see their own."""
 
     def __init__(self, orders: Iterable[Order]) -> None:
-        # TODO: decide how to store the orders so both methods below are easy
-        # and fast to write (a list? a dict keyed by order_id? both?).
         self._orders_by_id: dict[str, Order] = {}
         for order in orders:
             self._orders_by_id[order.order_id] = order
@@ -44,9 +42,7 @@ class OrderRepository:
 
         Raises OrderNotFoundError otherwise (see the class docstring).
         """
-
         order = self._orders_by_id.get(order_id)
         if order is None or order.customer_id != customer_id:
             raise OrderNotFoundError("Order not found")
         return order
-        

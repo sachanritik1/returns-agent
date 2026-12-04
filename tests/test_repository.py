@@ -13,8 +13,9 @@ One example test is written for you. Write the rest yourself:
   - a customer with no orders gets an empty list
 """
 
-from returns_agent.repository import OrderRepository, OrderNotFoundError
 import pytest
+
+from returns_agent.repository import OrderNotFoundError, OrderRepository
 
 
 def test_get_order_returns_own_order(repo: OrderRepository) -> None:
@@ -24,32 +25,48 @@ def test_get_order_returns_own_order(repo: OrderRepository) -> None:
     assert order.customer_id == "CUS-221"
 
 
-def test_list_recent_orders_returns_own_orders(repo: OrderRepository) -> None:
-    orders = repo.list_recent_orders("CUS-221", 5)
+def test_list_recent_is_newest_first_and_only_own(repo: OrderRepository) -> None:
+    ids = [o.order_id for o in repo.list_recent_orders("CUS-221")]
 
-    for order in orders:
-        assert order.customer_id == 'CUS-221'
-        assert order.order_id != 'ORD-2004'
-        assert order.customer_id != 'CUS-305'
-
-def test_list_recent_orders_are_newest_first(repo: OrderRepository) -> None:
-    orders = repo.list_recent_orders("CUS-221", 5)
-    n = len(orders)
-    for i in range(1, n):
-        assert orders[i-1].ordered_at >= orders[i].ordered_at
-
-def test_list_recent_orders_returns_respects_limit(repo: OrderRepository) -> None:
-    orders = repo.list_recent_orders("CUS-221", 5)
-    assert len(orders) <= 5
+    assert ids == ["ORD-2003", "ORD-2002", "ORD-2001"]
 
 
-def test_get_order_raises_order_not_found_error_for_someone_elses_order_and_order_not_found(repo: OrderRepository) -> None:
+def test_list_recent_never_includes_other_customers(repo: OrderRepository) -> None:
+    ids = [o.order_id for o in repo.list_recent_orders("CUS-305")]
+
+    assert ids == ["ORD-2005", "ORD-2004"]
+
+
+def test_list_recent_limit_returns_only_the_newest(repo: OrderRepository) -> None:
+    ids = [o.order_id for o in repo.list_recent_orders("CUS-221", limit=2)]
+
+    assert ids == ["ORD-2003", "ORD-2002"]
+
+
+def test_list_recent_limit_zero_returns_nothing(repo: OrderRepository) -> None:
+    assert repo.list_recent_orders("CUS-221", limit=0) == []
+
+
+def test_list_recent_unknown_customer_gets_empty_list(repo: OrderRepository) -> None:
+    assert repo.list_recent_orders("CUS-not-exist") == []
+
+
+def test_get_order_of_other_customer_raises(repo: OrderRepository) -> None:
     with pytest.raises(OrderNotFoundError, match="Order not found"):
-        repo.get_order("CUS-221", "ORD-2004")
+        repo.get_order("CUS-221", "ORD-2004")  # ORD-2004 belongs to CUS-305
+
+
+def test_get_order_missing_raises(repo: OrderRepository) -> None:
     with pytest.raises(OrderNotFoundError, match="Order not found"):
         repo.get_order("CUS-221", "ORD-not-exist")
 
-def test_list_recent_orders_returns_customer_with_no_orders_empty_list(repo: OrderRepository) -> None:
-    orders = repo.list_recent_orders("CUS-not-exist", 5)
-    assert len(orders) == 0
-    
+
+def test_missing_and_foreign_orders_give_identical_error(
+    repo: OrderRepository,
+) -> None:
+    with pytest.raises(OrderNotFoundError) as foreign:
+        repo.get_order("CUS-221", "ORD-2004")
+    with pytest.raises(OrderNotFoundError) as missing:
+        repo.get_order("CUS-221", "ORD-not-exist")
+
+    assert str(foreign.value) == str(missing.value)
