@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from returns_agent.eligibility import check_eligibility
 from returns_agent.models import EligibilityResult, Order, Policy
+import pytest
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -78,3 +79,18 @@ def test_item_with_category_not_in_policy_and_window_expired(order_ok: Order, po
 
     assert not results["TY-002"].eligible
     assert results["TY-002"].reasons == ("category toys not in policy",)
+
+def test_eligibility_check_without_timezone(order_ok: Order, policy: Policy) -> None:
+    with pytest.raises(ValueError):
+        check_eligibility(order_ok, policy, datetime(2026, 10, 1))
+   
+
+    
+def test_order_at_exact_time_of_expiry_must_be_eligible(order_ok: Order, policy: Policy) -> None:
+    # Electronics window ends on 2026-10-09, so check eligibility at that exact time
+    results = by_sku(check_eligibility(order_ok, policy, datetime(2026, 10, 9, tzinfo=IST)))
+
+    assert results["EL-HP-200"].eligible  # Electronics should still be eligible
+    assert results["AP-TS-031"].eligible  # Apparel should still be eligible
+    assert results["HM-LM-112"].eligible  # Home should still be eligible
+    

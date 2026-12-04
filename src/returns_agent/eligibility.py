@@ -32,6 +32,9 @@ def check_eligibility(
     if order.delivered_at is None:
         raise ValueError("delivered orders must have deliveredAt")
 
+    if now.tzinfo is None:
+        raise ValueError("timezone must be there")
+
     eligibility_results: list[EligibilityResult] = []
 
     for item in order.items:
