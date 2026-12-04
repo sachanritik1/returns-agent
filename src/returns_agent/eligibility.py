@@ -17,8 +17,15 @@ def check_eligibility(
          item's category in the policy.
       3. Every ineligible item gets at least one human-readable reason.
 
+    `now` must be timezone-aware (ValueError otherwise). The window is
+    inclusive: at exactly `delivered_at + window_days` the item is still
+    eligible, and one instant later it is not.
+
     Returns one EligibilityResult per item in the order.
     """
+    if now.tzinfo is None:
+        raise ValueError("`now` must be timezone-aware")
+
     if order.status != "delivered":
         return tuple(
             EligibilityResult(
@@ -31,9 +38,6 @@ def check_eligibility(
 
     if order.delivered_at is None:
         raise ValueError("delivered orders must have deliveredAt")
-
-    if now.tzinfo is None:
-        raise ValueError("timezone must be there")
 
     eligibility_results: list[EligibilityResult] = []
 
@@ -50,7 +54,7 @@ def check_eligibility(
             continue
 
         rules = policy.categories[category]
-        
+
         window_end = order.delivered_at + timedelta(days=rules.window_days)
         if now > window_end:
             eligibility_results.append(
