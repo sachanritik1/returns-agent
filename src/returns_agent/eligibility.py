@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from returns_agent.models import EligibilityResult, Order, Policy
 
@@ -19,4 +19,54 @@ def check_eligibility(
 
     Returns one EligibilityResult per item in the order.
     """
-    raise NotImplementedError
+    if order.status != "delivered":
+        return tuple(
+            EligibilityResult(
+                sku=item.sku,
+                eligible=False,
+                reasons=("order not delivered",),
+            )
+            for item in order.items
+        )
+
+    if order.delivered_at is None:
+        raise ValueError("delivered orders must have deliveredAt")
+
+    eligibility_results: list[EligibilityResult] = []
+
+    for item in order.items:
+        category = item.category
+        if category not in policy.categories:
+            eligibility_results.append(
+                EligibilityResult(
+                    sku=item.sku,
+                    eligible=False,
+                    reasons=(f"category {category} not in policy",),
+                ),
+            )
+            continue
+
+        rules = policy.categories[category]
+        
+        window_end = order.delivered_at + timedelta(days=rules.window_days)
+        if now > window_end:
+            eligibility_results.append(
+                EligibilityResult(
+                    sku=item.sku,
+                    eligible=False,
+                    reasons=(
+                        f"return window expired (delivered at {order.delivered_at}, "
+                        f"window ends at {window_end})",
+                    ),
+                )
+            )
+        else:
+            eligibility_results.append(
+                EligibilityResult(
+                    sku=item.sku,
+                    eligible=True,
+                    reasons=(),
+                )
+            )
+
+    return tuple(eligibility_results)

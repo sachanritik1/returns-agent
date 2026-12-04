@@ -49,3 +49,32 @@ def test_order_not_delivered_is_not_eligible(order_ok: Order, policy: Policy) ->
     assert len(results) == 3
     assert all(not r.eligible for r in results)
     assert all(r.reasons for r in results)
+
+def test_order_delivered_but_delivered_at_missing_raises(order_ok: Order, policy: Policy) -> None:
+    delivered = order_ok.model_copy(update={"status": "delivered", "delivered_at": None})
+    try:
+        check_eligibility(delivered, policy, datetime(2026, 10, 1, tzinfo=IST))
+    except ValueError as e:
+        assert str(e) == "delivered orders must have deliveredAt"
+    else:
+        assert False, "Expected ValueError for missing delivered_at"
+
+def test_item_with_category_not_in_policy(order_ok: Order, policy: Policy) -> None:
+    # Add an item with a category not in the policy
+    new_item = order_ok.items[0].model_copy(update={"category": "toys", "sku": "TY-001"})
+    modified_order = order_ok.model_copy(update={"items": order_ok.items + [new_item]})
+
+    results = by_sku(check_eligibility(modified_order, policy, datetime(2026, 10, 1, tzinfo=IST)))
+
+    assert not results["TY-001"].eligible
+    assert results["TY-001"].reasons == ("category toys not in policy",)
+
+def test_item_with_category_not_in_policy_and_window_expired(order_ok: Order, policy: Policy) -> None:
+    # Add an item with a category not in the policy and check eligibility after window expired
+    new_item = order_ok.items[0].model_copy(update={"category": "toys", "sku": "TY-002"})
+    modified_order = order_ok.model_copy(update={"items": order_ok.items + [new_item]})
+
+    results = by_sku(check_eligibility(modified_order, policy, datetime(2026, 11, 15, tzinfo=IST)))
+
+    assert not results["TY-002"].eligible
+    assert results["TY-002"].reasons == ("category toys not in policy",)
