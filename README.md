@@ -10,7 +10,7 @@ allowed* and *who it is for*.
 |---|---|
 | `list_recent_orders` | Customer ID comes from the authenticated session, never the model |
 | `get_order` | Same authorization enforced inside the tool |
-| `check_eligibility` | Return policy applied in deterministic code, not by the LLM |
+| `check_eligibility` | Return window applied in deterministic code, not by the LLM |
 | `create_return` | Idempotent; the system asks the customer to confirm before it runs |
 | `handoff_to_human` | Triggered by code (failures, turn limits, customer request) with structured facts, summary and transcript |
 

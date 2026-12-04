@@ -1,9 +1,6 @@
 {
-  "version": "2026-10",
-  "defaultWindowDays": 30,
-  "clearanceReturnable": false,
   "categories": {
-    "electronics": {"windowDays": 15, "openedAllowedActions": ["exchange"]},
+    "electronics": {"windowDays": 15},
     "apparel": {"windowDays": 30},
     "home": {"windowDays": 30}
   }

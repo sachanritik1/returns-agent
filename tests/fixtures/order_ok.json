@@ -5,11 +5,8 @@
   "orderedAt": "2026-09-20T10:15:00+05:30",
   "deliveredAt": "2026-09-24T18:40:00+05:30",
   "items": [
-    {"sku": " el-hp-200 ", "name": "Wireless Headphones", "category": "electronics",
-     "price": "4999.00", "quantity": 1, "opened": true, "clearance": false},
-    {"sku": "AP-TS-031", "name": "Cotton T-shirt", "category": "apparel",
-     "price": "799.00", "quantity": 2, "opened": false, "clearance": true},
-    {"sku": "HM-LM-112", "name": "Desk Lamp", "category": "home",
-     "price": "1499.00", "quantity": 1, "opened": false, "clearance": false}
+    {"sku": " el-hp-200 ", "name": "Wireless Headphones", "category": "electronics"},
+    {"sku": "AP-TS-031", "name": "Cotton T-shirt", "category": "apparel"},
+    {"sku": "HM-LM-112", "name": "Desk Lamp", "category": "home"}
   ]
 }

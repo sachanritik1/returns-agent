@@ -3,8 +3,6 @@
 Fixture timeline (order_ok.json): delivered 2026-09-24.
   - electronics window 15 days -> last day ~ 2026-10-09
   - apparel / home window 30 days -> last day ~ 2026-10-24
-The headphones are opened (electronics: exchange only), the t-shirt is
-clearance, the lamp is plain.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -19,35 +17,29 @@ def by_sku(results: tuple[EligibilityResult, ...]) -> dict[str, EligibilityResul
     return {r.sku: r for r in results}
 
 
-def test_inside_window(order_ok: Order, policy: Policy) -> None:
-    results = by_sku(check_eligibility(order_ok, policy, datetime(2026, 10, 1, tzinfo=IST)))
+def test_all_items_inside_window(order_ok: Order, policy: Policy) -> None:
+    results = check_eligibility(order_ok, policy, datetime(2026, 10, 1, tzinfo=IST))
 
-    headphones = results["EL-HP-200"]
-    assert headphones.eligible
-    assert headphones.allowed_actions == ("exchange",)  # opened electronics
-
-    lamp = results["HM-LM-112"]
-    assert lamp.eligible
-    assert lamp.allowed_actions == ("exchange", "refund")
+    assert len(results) == 3
+    assert all(r.eligible for r in results)
 
 
-def test_clearance_item_is_not_returnable(order_ok: Order, policy: Policy) -> None:
-    results = by_sku(check_eligibility(order_ok, policy, datetime(2026, 10, 1, tzinfo=IST)))
-
-    tshirt = results["AP-TS-031"]
-    assert not tshirt.eligible
-    assert tshirt.allowed_actions == ()
-    assert tshirt.reasons  # must explain why
-
-
-def test_electronics_window_expired_but_home_still_open(
+def test_electronics_window_expired_but_others_still_open(
     order_ok: Order, policy: Policy
 ) -> None:
     results = by_sku(check_eligibility(order_ok, policy, datetime(2026, 10, 15, tzinfo=IST)))
 
     assert not results["EL-HP-200"].eligible
-    assert results["EL-HP-200"].reasons
+    assert results["EL-HP-200"].reasons  # must explain why
+    assert results["AP-TS-031"].eligible
     assert results["HM-LM-112"].eligible
+
+
+def test_all_windows_expired(order_ok: Order, policy: Policy) -> None:
+    results = check_eligibility(order_ok, policy, datetime(2026, 11, 15, tzinfo=IST))
+
+    assert all(not r.eligible for r in results)
+    assert all(r.reasons for r in results)
 
 
 def test_order_not_delivered_is_not_eligible(order_ok: Order, policy: Policy) -> None:
@@ -56,3 +48,4 @@ def test_order_not_delivered_is_not_eligible(order_ok: Order, policy: Policy) ->
 
     assert len(results) == 3
     assert all(not r.eligible for r in results)
+    assert all(r.reasons for r in results)
