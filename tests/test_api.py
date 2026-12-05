@@ -17,6 +17,9 @@ To send the customer header in a test:
     client.get("/orders", headers={"X-Customer-Id": "CUS-221"})
 """
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
@@ -77,3 +80,35 @@ def test_list_orders_returns_only_callers_orders(client: TestClient) -> None:
     assert response.status_code == 200
     ids = [o["order_id"] for o in response.json()]
     assert set(ids) == {"ORD-2004", "ORD-2005"}   
+
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def client_at(repo: OrderRepository, policy: Policy, now: datetime) -> TestClient:
+    """A client whose clock is frozen at `now`."""
+    return TestClient(create_app(repo, policy, clock=lambda: now))
+
+
+def test_eligibility_inside_window(repo: OrderRepository, policy: Policy) -> None:
+    # ORD-2001: one home item, delivered 2026-08-05, 30 day window
+    client = client_at(repo, policy, datetime(2026, 8, 6, tzinfo=IST))
+
+    response = get_as(client, "/orders/ORD-2001/eligibility", "CUS-221")
+
+    assert response.status_code == 200
+    results = response.json()
+    assert [r["sku"] for r in results] == ["HM-LM-112"]
+    assert results[0]["eligible"] is True
+
+
+def test_eligibility_outside_window(repo: OrderRepository, policy: Policy) -> None:
+    client = client_at(repo, policy, datetime(2026, 11, 13, tzinfo=IST))
+
+    response = get_as(client, "/orders/ORD-2001/eligibility", "CUS-221")
+
+    assert response.status_code == 200
+    results = response.json()
+    assert [r["sku"] for r in results] == ["HM-LM-112"]
+    assert results[0]["eligible"] is False
+    assert results[0]["reasons"] != []
