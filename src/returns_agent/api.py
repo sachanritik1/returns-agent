@@ -1,13 +1,17 @@
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from typing import Annotated
-from returns_agent.models import Policy
+from returns_agent.models import Order, Policy
 from returns_agent.repository import OrderNotFoundError, OrderRepository
 from returns_agent.eligibility import check_eligibility
 
+import logging
 from datetime import datetime, timezone
 from pydantic import BaseModel
 from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
+
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -37,6 +41,16 @@ class MissingCustomerIdError(Exception):
     pass
 
 
+def to_order_response(order: Order) -> OrderResponse:
+    return OrderResponse(
+        order_id=order.order_id,
+        status=order.status,
+        items=[ItemResponse(sku=i.sku, name=i.name, category=i.category) for i in order.items],
+        ordered_at=order.ordered_at,
+        delivered_at=order.delivered_at,
+    )
+
+
 
 def create_app(repo: OrderRepository, policy: Policy, clock: Callable[[], datetime] = utc_now) -> FastAPI:
     """Build the FastAPI app.
@@ -62,6 +76,13 @@ def create_app(repo: OrderRepository, policy: Policy, clock: Callable[[], dateti
         error = ErrorResponse(code="missing_customer_id", message="X-Customer-Id header is required")
         return JSONResponse(status_code=401, content=error.model_dump())
 
+    @app.exception_handler(Exception)
+    def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        # Full details go to the log; the caller only gets a generic message.
+        logger.error("Unhandled error on %s", request.url.path, exc_info=exc)
+        error = ErrorResponse(code="internal_error", message="Something went wrong")
+        return JSONResponse(status_code=500, content=error.model_dump())
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -69,29 +90,12 @@ def create_app(repo: OrderRepository, policy: Policy, clock: Callable[[], dateti
     @app.get("/orders")
     def get_orders(customer_id: Annotated[str, Depends(get_customer_id)]) -> list[OrderResponse]:
         orders = repo.list_recent_orders(customer_id)
-        response : list[OrderResponse] = []
-        for order in orders:
-            response.append(OrderResponse(
-            order_id=order.order_id,
-            status=order.status,
-            items=[ItemResponse(sku=i.sku, name=i.name, category=i.category) for i in order.items],
-            ordered_at=order.ordered_at,
-            delivered_at=order.delivered_at,
-        ))
-        return response
-
+        return [to_order_response(order) for order in orders]
 
     @app.get("/orders/{order_id}")
     def get_order_by_id(order_id: str, customer_id: Annotated[str, Depends(get_customer_id)]) -> OrderResponse:
-        order = repo.get_order(customer_id, order_id)
-        return OrderResponse(
-            order_id=order.order_id,
-            status=order.status,
-            items=[ItemResponse(sku=i.sku, name=i.name, category=i.category) for i in order.items],
-            ordered_at=order.ordered_at,
-            delivered_at=order.delivered_at,
-        )
-    
+        return to_order_response(repo.get_order(customer_id, order_id))
+
     @app.get("/orders/{order_id}/eligibility")
     def get_eligibility(
         order_id: str,

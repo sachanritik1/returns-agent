@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from returns_agent.api import create_app
-from returns_agent.models import Policy
+from returns_agent.models import Order, Policy
 from returns_agent.repository import OrderRepository
 
 
@@ -112,3 +112,20 @@ def test_eligibility_outside_window(repo: OrderRepository, policy: Policy) -> No
     assert [r["sku"] for r in results] == ["HM-LM-112"]
     assert results[0]["eligible"] is False
     assert results[0]["reasons"] != []
+
+
+class BrokenRepository(OrderRepository):
+    def get_order(self, customer_id: str, order_id: str) -> Order:
+        raise RuntimeError("database password is hunter2")
+
+
+def test_unexpected_error_has_same_shape_and_leaks_nothing(policy: Policy) -> None:
+    app = create_app(BrokenRepository([]), policy)
+    # By default TestClient re-raises server errors; we want to see the response.
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = get_as(client, "/orders/ORD-2001", "CUS-221")
+
+    assert response.status_code == 500
+    assert response.json() == {"code": "internal_error", "message": "Something went wrong"}
+    assert "hunter2" not in response.text
