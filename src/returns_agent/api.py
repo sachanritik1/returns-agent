@@ -1,12 +1,16 @@
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from typing import Annotated
-from returns_agent.models import EligibilityResult, Policy
+from returns_agent.models import Policy
 from returns_agent.repository import OrderNotFoundError, OrderRepository
 from returns_agent.eligibility import check_eligibility
 
 from datetime import datetime, timezone
 from pydantic import BaseModel
+from collections.abc import Callable
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 class ItemResponse(BaseModel):
     sku: str
@@ -20,13 +24,21 @@ class OrderResponse(BaseModel):
     ordered_at: datetime
     delivered_at: datetime | None
 
+class EligibilityResponse(BaseModel):
+    sku: str
+    eligible: bool
+    reasons: list[str]
+
 class ErrorResponse(BaseModel):
     code: str       # machine-readable, e.g. "order_not_found"
     message: str    # human-readable
 
+class MissingCustomerIdError(Exception):
+    pass
 
 
-def create_app(repo: OrderRepository, policy: Policy) -> FastAPI:
+
+def create_app(repo: OrderRepository, policy: Policy, clock: Callable[[], datetime] = utc_now) -> FastAPI:
     """Build the FastAPI app.
 
     The repository and policy are passed in (not created here) so tests can
@@ -34,7 +46,9 @@ def create_app(repo: OrderRepository, policy: Policy) -> FastAPI:
     """
     app = FastAPI(title="Returns Agent")
 
-    def get_customer_id(x_customer_id: Annotated[str, Header()]) -> str:
+    def get_customer_id(x_customer_id: Annotated[str | None, Header()] = None) -> str:
+        if x_customer_id is None:
+            raise MissingCustomerIdError()
         return x_customer_id
 
     @app.exception_handler(OrderNotFoundError)
@@ -42,6 +56,11 @@ def create_app(repo: OrderRepository, policy: Policy) -> FastAPI:
         # Same response for a missing order and someone else's order, on purpose.
         error = ErrorResponse(code="order_not_found", message="Order not found")
         return JSONResponse(status_code=404, content=error.model_dump())
+
+    @app.exception_handler(MissingCustomerIdError)
+    def handle_missing_customer_id(request: Request, exc: MissingCustomerIdError) -> JSONResponse:
+        error = ErrorResponse(code="missing_customer_id", message="X-Customer-Id header is required")
+        return JSONResponse(status_code=401, content=error.model_dump())
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -77,8 +96,12 @@ def create_app(repo: OrderRepository, policy: Policy) -> FastAPI:
     def get_eligibility(
         order_id: str,
         customer_id: Annotated[str, Depends(get_customer_id)],
-    ) -> tuple[EligibilityResult, ...]:
+    ) -> list[EligibilityResponse]:
         order = repo.get_order(customer_id, order_id)
-        return check_eligibility(order, policy, datetime.now(timezone.utc))
+        results = check_eligibility(order, policy, clock())
+        return [
+            EligibilityResponse(sku=r.sku, eligible=r.eligible, reasons=list(r.reasons))
+            for r in results
+        ]
 
     return app

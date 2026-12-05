@@ -65,3 +65,15 @@ def test_get_own_order_has_no_customer_id(client: TestClient) -> None:
     assert body["order_id"] == "ORD-2001"
     assert "customer_id" not in body
     assert "CUS-221" not in response.text
+
+def test_missing_customer_id_header_returns_401(client: TestClient)->None:
+    response = client.get("/orders/ORD-2001/eligibility")
+    assert response.status_code == 401
+    assert response.json()['code'] == "missing_customer_id"
+
+def test_list_orders_returns_only_callers_orders(client: TestClient) -> None:
+    response = get_as(client, "/orders", "CUS-305")
+
+    assert response.status_code == 200
+    ids = [o["order_id"] for o in response.json()]
+    assert set(ids) == {"ORD-2004", "ORD-2005"}   
