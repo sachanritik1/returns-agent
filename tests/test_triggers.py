@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
+from pydantic import ValidationError
 
 from returns_agent.handoff import HandoffReason, Role
 from returns_agent.repository import OrderNotFoundError
@@ -114,3 +115,26 @@ def test_record_is_a_snapshot(session: Session) -> None:
 
     assert len(record.transcript) == 1
     
+
+
+def test_record_keeps_the_order_id_when_given(session: Session) -> None:
+    record = build_handoff_record(
+        session, HandoffReason.REJECTED_N_TIMES, NOW, order_id="ORD-2001"
+    )
+
+    assert record.order_id == "ORD-2001"
+
+
+def test_record_order_id_is_none_when_not_given(session: Session) -> None:
+    record = build_handoff_record(session, HandoffReason.CUSTOMER_REQUESTED, NOW)
+
+    assert record.order_id is None
+
+
+def test_record_cannot_be_changed_after_it_is_built(session: Session) -> None:
+    record = build_handoff_record(session, HandoffReason.CUSTOMER_REQUESTED, NOW)
+
+    with pytest.raises(ValidationError):
+        setattr(record, "reason", HandoffReason.REJECTED_N_TIMES)
+
+    assert record.reason == HandoffReason.CUSTOMER_REQUESTED
