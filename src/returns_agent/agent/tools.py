@@ -1,0 +1,69 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+
+from returns_agent.conversation.session import Session
+from returns_agent.orders.repository import OrderRepository
+from returns_agent.conversation.models import ToolCall
+from returns_agent.agent.llm import ToolRequest
+from returns_agent.handoff.triggers import EXPECTED_ERRORS
+
+
+class StrictArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # any unknown field is an error
+
+
+class GetOrderArgs(StrictArgs):
+    order_id: str
+
+class ListRecentOrdersArgs(StrictArgs):
+    limit: int
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    args_model: type[StrictArgs]
+    run: Callable[[Session, Any], Any]
+
+
+def build_registry(repo: OrderRepository) -> dict[str, ToolSpec]:
+    def get_order(session: Session, args: GetOrderArgs) -> dict[str, Any]:
+        # customer_id comes from the session, never from the model's arguments
+        order = repo.get_order(session.customer_id, args.order_id)
+        return order.model_dump(mode="json", exclude={"customer_id"})
+
+    def list_recent_orders(session: Session, args: ListRecentOrdersArgs) -> list[dict[str, Any]]:
+        orders = repo.list_recent_orders(customer_id=session.customer_id, limit=args.limit)
+        return [order.model_dump(mode="json", exclude={"customer_id"}) for order in orders]
+    
+    return {
+        "get_order": ToolSpec("get_order", GetOrderArgs, get_order),
+        "list_recent_orders": ToolSpec("list_recent_roders", ListRecentOrdersArgs, list_recent_orders)
+    }
+
+def failed(request: ToolRequest, message: str) -> ToolCall:
+    return ToolCall(name=request.name, arguments=request.arguments, result={"error": message}, ok=False)
+
+
+def run_tool(registry: dict[str, ToolSpec], session: Session, request: ToolRequest) -> ToolCall:
+    spec = registry.get(request.name)
+    if spec is None:
+        return failed(request, f"unknown tool: {request.name}")
+
+    try:
+        args = spec.args_model.model_validate(request.arguments)
+    except ValidationError as e:
+        return failed(request, "; ".join(
+            f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors()
+        ))
+
+    try:
+        result = spec.run(session, args)
+    except EXPECTED_ERRORS as exc:
+        return failed(request, str(exc) or type(exc).__name__)
+
+    return ToolCall(name=request.name, arguments=request.arguments, result=result, ok=True)
