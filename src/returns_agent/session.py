@@ -1,0 +1,30 @@
+from dataclasses import dataclass, field
+from returns_agent.handoff import Message, ToolCall, Role
+from datetime import datetime
+from collections.abc import Sequence
+from typing import Any
+from returns_agent.models import Action
+
+def rejection_key(order_id: str, skus: Sequence[str], action: Action) -> str:
+    return f"{order_id}|{','.join(sorted(set(skus)))}|{action}"
+
+@dataclass
+class Session:
+    session_id: str
+    customer_id: str
+    transcript: list[Message] = field(default_factory=list)
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    rejection_count: dict[str, int] = field(default_factory=dict)
+
+    def add_message(self, role: Role, text: str, at: datetime) -> None:
+        self.transcript.append(Message(role=role, text=text, at=at))
+
+    def add_tool_call(self, name: str, arguments: dict[str, Any], result: Any, ok: bool)-> None:
+        self.tool_calls.append(ToolCall(name=name, arguments=arguments, result=result, ok=ok))
+
+    def record_rejection(self, order_id: str, skus: Sequence[str], action: Action) -> int:
+        key = rejection_key(order_id=order_id, skus=skus, action=action)
+        self.rejection_count[key] = self.rejection_count.get(key, 0) + 1
+        return self.rejection_count[key]
+
+
