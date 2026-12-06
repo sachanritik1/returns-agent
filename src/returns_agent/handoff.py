@@ -3,7 +3,6 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from typing import Any
-from returns_agent.session import Session
 
 class HandoffReason(str, Enum):
     CUSTOMER_REQUESTED = "customer_requested"

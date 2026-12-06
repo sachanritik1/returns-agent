@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -12,6 +12,7 @@ from returns_agent.triggers import (
     check_handoff,
     is_unexpected_error,
     should_handoff_for_rejections,
+    build_handoff_record
 )
 
 NOW = datetime(2026, 8, 6, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
@@ -99,3 +100,17 @@ def test_explicit_request_wins_over_other_reasons(session: Session) -> None:
     assert check_handoff(session, RuntimeError("boom")) == HandoffReason.CUSTOMER_REQUESTED
 
 
+def test_build_handoff_record_records_the_sessions_customer_id(session: Session) -> None:
+    reject(session, MAX_REJECTIONS)
+    reject(session, MAX_REJECTIONS)
+    reject(session, MAX_REJECTIONS)
+    handoff = build_handoff_record(session=session, created_at=datetime.now(tz=timezone.utc), order_id='ORD-2001', reason=HandoffReason.REJECTED_N_TIMES)
+    assert handoff.customer_id == "CUS-221"
+
+def test_record_is_a_snapshot(session: Session) -> None:
+    session.add_message(Role.CUSTOMER, "get me a human", NOW)
+    record = build_handoff_record(session, HandoffReason.CUSTOMER_REQUESTED, NOW)
+    session.add_message(Role.CUSTOMER, "never mind, return my lamp", NOW)  # added later
+
+    assert len(record.transcript) == 1
+    
