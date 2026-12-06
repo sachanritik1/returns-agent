@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from returns_agent.conversation.session import Session
 from returns_agent.orders.repository import OrderRepository
+from returns_agent.returns.models import Action
+from returns_agent.returns.service import ReturnsService
 from returns_agent.conversation.models import ToolCall
 from returns_agent.agent.llm import ToolRequest
 from returns_agent.handoff.triggers import EXPECTED_ERRORS
@@ -22,6 +24,11 @@ class GetOrderArgs(StrictArgs):
 class ListRecentOrdersArgs(StrictArgs):
     limit: int = Field(default=5, gt=0, le=20)
 
+class ProposeReturnArgs(StrictArgs):
+    order_id: str
+    skus: list[str]
+    action: Action
+
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -30,7 +37,7 @@ class ToolSpec:
     run: Callable[[Session, Any], Any]
 
 
-def build_registry(repo: OrderRepository) -> dict[str, ToolSpec]:
+def build_registry(repo: OrderRepository, service: ReturnsService) -> dict[str, ToolSpec]:
     def get_order(session: Session, args: GetOrderArgs) -> dict[str, Any]:
         # customer_id comes from the session, never from the model's arguments
         order = repo.get_order(session.customer_id, args.order_id)
@@ -39,10 +46,16 @@ def build_registry(repo: OrderRepository) -> dict[str, ToolSpec]:
     def list_recent_orders(session: Session, args: ListRecentOrdersArgs) -> list[dict[str, Any]]:
         orders = repo.list_recent_orders(customer_id=session.customer_id, limit=args.limit)
         return [order.model_dump(mode="json", exclude={"customer_id"}) for order in orders]
-    
+
+    def propose_return(session: Session, args: ProposeReturnArgs) -> dict[str, Any]:
+        proposal =service.propose(customer_id=session.customer_id, order_id=args.order_id, action=args.action, skus=args.skus)
+        return proposal.model_dump(mode="json", exclude={"customer_id"})
+
+
     return {
         "get_order": ToolSpec("get_order", GetOrderArgs, get_order),
-        "list_recent_orders": ToolSpec("list_recent_orders", ListRecentOrdersArgs, list_recent_orders)
+        "list_recent_orders": ToolSpec("list_recent_orders", ListRecentOrdersArgs, list_recent_orders),
+        "propose_return": ToolSpec("propose_return", ProposeReturnArgs, propose_return)
     }
 
 def failed(request: ToolRequest, message: str) -> ToolCall:
