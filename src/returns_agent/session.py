@@ -15,6 +15,7 @@ class Session:
     transcript: list[Message] = field(default_factory=list)
     tool_calls: list[ToolCall] = field(default_factory=list)
     rejection_count: dict[str, int] = field(default_factory=dict)
+    handedOff:bool = False
 
     def add_message(self, role: Role, text: str, at: datetime) -> None:
         self.transcript.append(Message(role=role, text=text, at=at))
@@ -27,4 +28,5 @@ class Session:
         self.rejection_count[key] = self.rejection_count.get(key, 0) + 1
         return self.rejection_count[key]
 
-
+    def mark_session_handedOff(self):
+        self.handedOff = True
