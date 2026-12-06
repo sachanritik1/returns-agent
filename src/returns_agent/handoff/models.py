@@ -10,6 +10,7 @@ class HandoffReason(str, Enum):
     CUSTOMER_REQUESTED = "customer_requested"
     UNEXPECTED_FAILURE = "unexpected_failure"
     REJECTED_N_TIMES = "rejected_n_times"
+    TOO_MANY_STEPS = "too_many_steps"
 
 
 class HandoffRecord(BaseModel):
