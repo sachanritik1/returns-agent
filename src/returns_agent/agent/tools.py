@@ -26,7 +26,7 @@ class ListRecentOrdersArgs(StrictArgs):
 
 class ProposeReturnArgs(StrictArgs):
     order_id: str
-    skus: list[str]
+    skus: list[str] = Field(min_length=1)
     action: Action
 
 
@@ -48,7 +48,14 @@ def build_registry(repo: OrderRepository, service: ReturnsService) -> dict[str, 
         return [order.model_dump(mode="json", exclude={"customer_id"}) for order in orders]
 
     def propose_return(session: Session, args: ProposeReturnArgs) -> dict[str, Any]:
-        proposal =service.propose(customer_id=session.customer_id, order_id=args.order_id, action=args.action, skus=args.skus)
+        proposal = service.propose(
+            customer_id=session.customer_id,
+            order_id=args.order_id,
+            skus=args.skus,
+            action=args.action,
+        )
+        # a new proposal replaces any older pending one
+        session.set_pending_proposal(proposal.proposal_id)
         return proposal.model_dump(mode="json", exclude={"customer_id"})
 
 
