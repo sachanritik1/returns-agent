@@ -1,7 +1,6 @@
 """Tests for handoff_to_human and HandoffRepository.
 
-Delete the `pytestmark` line below when you start implementing, then make
-each test pass one by one.
+Handoff ids are random, so tests use the id the function returns.
 """
 
 from datetime import datetime
@@ -13,8 +12,6 @@ from returns_agent.handoff import HandoffReason, Role
 from returns_agent.handoff_service import handoff_to_human
 from returns_agent.handoff_store import HandoffNotFoundError, HandoffRepository
 from returns_agent.session import Session
-
-pytestmark = pytest.mark.skip(reason="stage 5: implement the TODOs first")
 
 NOW = datetime(2026, 8, 6, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
 
@@ -47,24 +44,36 @@ def test_handoff_stores_a_record_a_human_can_read(
 def test_handoff_marks_the_session_as_handed_off(
     session: Session, store: HandoffRepository
 ) -> None:
-    # assert session.handed_off is False before, True after
-    ...
+    assert session.handed_off is False
+
+    handoff_id = handoff_to_human(session, HandoffReason.REJECTED_N_TIMES, store, NOW)
+
+    assert session.handed_off is True
+    assert session.handoff_id == handoff_id
 
 
 def test_second_handoff_does_not_create_a_second_record(
     session: Session, store: HandoffRepository
 ) -> None:
-    # call handoff_to_human twice; assert len(store.list_all()) == 1
-    # and that both calls return the same id (or whatever you decided)
-    ...
+    handoff_id1 = handoff_to_human(session, HandoffReason.REJECTED_N_TIMES, store, NOW)
+    session.add_message(Role.CUSTOMER, "hello? anyone there?", NOW)
+    handoff_id2 = handoff_to_human(session, HandoffReason.REJECTED_N_TIMES, store, NOW)
+
+    assert handoff_id1 == handoff_id2
+    assert len(store.list_all()) == 1
+    # the stored record is still the first one, not rebuilt with the later message
+    assert len(store.get(handoff_id1).transcript) == 1
 
 
 def test_unknown_handoff_id_raises(store: HandoffRepository) -> None:
-    # with pytest.raises(HandoffNotFoundError): store.get("HND-nope")
-    ...
+    with pytest.raises(HandoffNotFoundError):
+        store.get("HND-nope")
 
 
 def test_list_all_returns_oldest_first(store: HandoffRepository) -> None:
-    # make two sessions (different customers), hand both off,
-    # assert the customer ids come back in the order they were added
-    ...
+    session1 = Session(session_id="S-001", customer_id="C-001")
+    session2 = Session(session_id="S-002", customer_id="C-002")
+    handoff_to_human(session1, HandoffReason.REJECTED_N_TIMES, store, NOW)
+    handoff_to_human(session2, HandoffReason.REJECTED_N_TIMES, store, NOW)
+
+    assert [r.customer_id for r in store.list_all()] == ["C-001", "C-002"]
