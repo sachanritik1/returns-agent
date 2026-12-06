@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from returns_agent.handoff import Role
+from returns_agent.handoff import HandoffReason, HandoffRecord, Role
 from returns_agent.session import Session, rejection_key
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -34,6 +34,8 @@ def test_tool_calls_are_stored_in_order(session: Session) -> None:
            "GET_CUSTOMER",
            "GET_ORDER",
        ]
+    assert [call.ok for call in session.tool_calls] == [True, False]
+    assert session.tool_calls[0].result == {"name": "Ritik"}
 
 
 def test_same_request_rejected_twice_counts_up(session: Session) -> None:
@@ -74,3 +76,15 @@ def test_new_sessions_do_not_share_state() -> None:
     session2 = Session(session_id='S-002',customer_id='C-002')
     session1.add_message(Role.AGENT, "Sure, which order?", NOW)
     assert len(session2.transcript) == 0
+
+def test_handoff_record_accepts_empty_history() -> None:
+    record = HandoffRecord(
+        reason=HandoffReason.CUSTOMER_REQUESTED,
+        customer_id="CUS-221",
+        tool_calls=(),
+        transcript=(),
+        created_at=NOW,
+    )
+
+    assert record.order_id is None
+    assert record.transcript == ()
