@@ -97,3 +97,5 @@ def test_explicit_request_wins_over_other_reasons(session: Session) -> None:
     reject(session, MAX_REJECTIONS)
 
     assert check_handoff(session, RuntimeError("boom")) == HandoffReason.CUSTOMER_REQUESTED
+
+

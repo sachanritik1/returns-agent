@@ -3,6 +3,7 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from typing import Any
+from returns_agent.session import Session
 
 class HandoffReason(str, Enum):
     CUSTOMER_REQUESTED = "customer_requested"
@@ -67,3 +68,4 @@ def wants_human(text: str) -> bool:
     few minutes, a missed request costs the customer's trust.
     """
     return any(pattern.search(text) for pattern in HUMAN_REQUEST_PATTERNS)
+
