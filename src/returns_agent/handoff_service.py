@@ -16,14 +16,12 @@ def handoff_to_human(
     order_id: str | None = None,
 ) -> str:
     """Hand the conversation to a person and return the handoff id.
-
-    Rules to implement:
-      1. Build the record with build_handoff_record (customer id comes from the session).
-      2. Store it with store.add(...).
-      3. Mark the session as handed off with session.mark_handed_off().
-      4. Calling it again on a session that is already handed off must NOT create
-         a second record. Decide what to return then (the first handoff id?) and
-         write down why. You will need to remember the id somewhere.
     """
-    # TODO
-    raise NotImplementedError
+
+    if session.handoff_id:
+        return session.handoff_id
+        
+    record = build_handoff_record(session=session, reason=reason, order_id=order_id, created_at=now)
+    handoff_id = store.add(record=record)
+    session.mark_handed_off(handoff_id=handoff_id)
+    return handoff_id

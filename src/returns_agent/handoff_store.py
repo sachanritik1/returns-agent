@@ -1,6 +1,7 @@
 """In-memory store where a human agent can pick up handoffs."""
 
 from returns_agent.handoff import HandoffRecord
+from uuid import uuid4
 
 
 class HandoffNotFoundError(Exception):
@@ -13,16 +14,17 @@ class HandoffRepository:
 
     def add(self, record: HandoffRecord) -> str:
         """Store the record and return its new handoff id (for example "HND-1a2b3c4d")."""
-        # TODO: make an id (see how returns.py makes "RET-...": uuid4().hex[:8]),
-        # save it in self._records, return the id.
-        raise NotImplementedError
+        handof_id = f"HND-{uuid4().hex[:8]}"
+        self._records[handof_id] = record
+        return handof_id
 
     def get(self, handoff_id: str) -> HandoffRecord:
         """Return the record, or raise HandoffNotFoundError."""
-        # TODO
-        raise NotImplementedError
+        record = self._records.get(handoff_id)
+        if record is None:
+            raise HandoffNotFoundError 
+        return record
 
     def list_all(self) -> list[HandoffRecord]:
         """All records, oldest first."""
-        # TODO
-        raise NotImplementedError
+        return list(self._records.values())
