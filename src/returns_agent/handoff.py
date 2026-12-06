@@ -53,6 +53,8 @@ HUMAN_REQUEST_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"\b(connect|transfer|put)\s+me\s+(to|with|through)\b", re.IGNORECASE),
     # "I want a human", "need a representative", but not "human resources"
     re.compile(r"\b(human|representative|supervisor)\b(?!\s+resources)", re.IGNORECASE),
+    # "someone real I can talk to", "is there anyone I can speak to"
+    re.compile(r"\b(someone|somebody|anyone|anybody)\b.{0,25}\b(talk|speak|chat)\b", re.IGNORECASE),
 ]
 
 

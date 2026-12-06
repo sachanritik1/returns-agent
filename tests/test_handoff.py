@@ -13,6 +13,7 @@ from returns_agent.handoff import wants_human
         "TRANSFER ME to support",
         "I need a representative",
         "Put me through to a live agent",
+        "I want someone real i can talk to"
     ],
 )
 def test_detects_requests_for_a_person(text: str) -> None:
