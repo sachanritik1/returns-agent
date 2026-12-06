@@ -77,3 +77,49 @@ def test_new_sessions_do_not_share_state() -> None:
     session1.add_message(Role.AGENT, "Sure, which order?", NOW)
     assert len(session2.transcript) == 0
 
+
+def test_set_pending_proposal_remembers_id_and_message_count(session: Session) -> None:
+    session.add_message(Role.CUSTOMER, "I want to return my lamp", NOW)
+    session.add_message(Role.AGENT, "Which order?", NOW)
+
+    session.set_pending_proposal("PRP-1")
+
+    assert session.pending_proposal_id == "PRP-1"
+    assert session.proposal_at_message_count == 2
+
+
+def test_replies_since_proposal_ignore_earlier_messages_and_agent_messages(
+    session: Session,
+) -> None:
+    session.add_message(Role.CUSTOMER, "yes please return it", NOW)  # before the proposal
+    session.add_message(Role.AGENT, "Refund the lamp for 500?", NOW)
+    session.set_pending_proposal("PRP-1")
+    session.add_message(Role.AGENT, "Please confirm", NOW)
+    session.add_message(Role.CUSTOMER, "yes", NOW)
+    session.add_message(Role.CUSTOMER, "go ahead", NOW)
+
+    assert session.customer_replies_since_proposal() == ["yes", "go ahead"]
+
+
+def test_no_replies_when_nothing_is_pending(session: Session) -> None:
+    session.add_message(Role.CUSTOMER, "yes", NOW)
+
+    assert session.customer_replies_since_proposal() == []
+
+
+def test_no_replies_yet_right_after_the_proposal(session: Session) -> None:
+    session.add_message(Role.CUSTOMER, "return my lamp", NOW)
+    session.set_pending_proposal("PRP-1")
+
+    assert session.customer_replies_since_proposal() == []
+
+
+def test_clear_pending_proposal_resets_both_fields(session: Session) -> None:
+    session.add_message(Role.CUSTOMER, "return my lamp", NOW)
+    session.set_pending_proposal("PRP-1")
+
+    session.clear_pending_proposal()
+
+    assert session.pending_proposal_id is None
+    assert session.proposal_at_message_count is None
+    assert session.customer_replies_since_proposal() == []

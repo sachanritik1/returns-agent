@@ -42,7 +42,7 @@ class Session:
         self.proposal_at_message_count = len(self.transcript)
 
     def clear_pending_proposal(self) -> None:
-        self.proposal_at_message_count = None
+        self.pending_proposal_id = None
         self.proposal_at_message_count = None
 
     def customer_replies_since_proposal(self) -> list[str]:
