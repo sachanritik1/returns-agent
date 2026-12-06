@@ -17,7 +17,7 @@ To send the customer header in a test:
     client.get("/orders", headers={"X-Customer-Id": "CUS-221"})
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -129,3 +129,100 @@ def test_unexpected_error_has_same_shape_and_leaks_nothing(policy: Policy) -> No
     assert response.status_code == 500
     assert response.json() == {"code": "internal_error", "message": "Something went wrong"}
     assert "hunter2" not in response.text
+
+
+class MutableClock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def post_as(client: TestClient, path: str, customer_id: str, body: dict[str, object]) -> Response:
+    return client.post(path, json=body, headers={"X-Customer-Id": customer_id})
+
+
+PROPOSE_BODY: dict[str, object] = {"order_id": "ORD-2001", "skus": ["HM-LM-112"], "action": "refund"}
+
+
+@pytest.fixture
+def clock() -> MutableClock:
+    return MutableClock(datetime(2026, 8, 6, tzinfo=IST))
+
+
+@pytest.fixture
+def returns_client(repo: OrderRepository, policy: Policy, clock: MutableClock) -> TestClient:
+    return TestClient(create_app(repo, policy, clock=clock))
+
+
+def test_propose_then_confirm(returns_client: TestClient) -> None:
+    proposed = post_as(returns_client, "/returns/propose", "CUS-221", PROPOSE_BODY)
+    assert proposed.status_code == 200
+    proposal_id = proposed.json()["proposal_id"]
+
+    confirmed = post_as(returns_client, "/returns/confirm", "CUS-221", {"proposal_id": proposal_id})
+
+    assert confirmed.status_code == 200
+    body = confirmed.json()
+    assert body["order_id"] == "ORD-2001"
+    assert body["skus"] == ["HM-LM-112"]
+    assert body["action"] == "refund"
+    assert "customer_id" not in body
+
+
+def test_confirm_twice_gives_same_return(returns_client: TestClient) -> None:
+    proposal_id = post_as(returns_client, "/returns/propose", "CUS-221", PROPOSE_BODY).json()["proposal_id"]
+
+    first = post_as(returns_client, "/returns/confirm", "CUS-221", {"proposal_id": proposal_id})
+    second = post_as(returns_client, "/returns/confirm", "CUS-221", {"proposal_id": proposal_id})
+
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+
+
+def test_propose_ineligible_item(returns_client: TestClient, clock: MutableClock) -> None:
+    clock.now = datetime(2026, 11, 13, tzinfo=IST)
+
+    response = post_as(returns_client, "/returns/propose", "CUS-221", PROPOSE_BODY)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "not_eligible"
+    assert "HM-LM-112" in response.json()["message"]
+
+
+def test_confirm_other_customers_proposal_looks_missing(returns_client: TestClient) -> None:
+    proposal_id = post_as(returns_client, "/returns/propose", "CUS-221", PROPOSE_BODY).json()["proposal_id"]
+
+    foreign = post_as(returns_client, "/returns/confirm", "CUS-305", {"proposal_id": proposal_id})
+    missing = post_as(returns_client, "/returns/confirm", "CUS-305", {"proposal_id": "PRP-nope"})
+
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json() == missing.json()
+
+
+def test_confirm_expired_proposal(returns_client: TestClient, clock: MutableClock) -> None:
+    proposal_id = post_as(returns_client, "/returns/propose", "CUS-221", PROPOSE_BODY).json()["proposal_id"]
+    clock.now = clock.now + timedelta(minutes=16)
+
+    response = post_as(returns_client, "/returns/confirm", "CUS-221", {"proposal_id": proposal_id})
+
+    assert response.status_code == 410
+    assert response.json()["code"] == "proposal_expired"
+
+
+def test_propose_requires_at_least_one_sku(returns_client: TestClient) -> None:
+    response = post_as(
+        returns_client, "/returns/propose", "CUS-221", {**PROPOSE_BODY, "skus": []}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert "skus" in response.json()["message"]
+
+
+def test_propose_without_header_is_401(returns_client: TestClient) -> None:
+    response = returns_client.post("/returns/propose", json=PROPOSE_BODY)
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "missing_customer_id"
