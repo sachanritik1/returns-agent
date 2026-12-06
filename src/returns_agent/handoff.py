@@ -29,6 +29,6 @@ class HandoffRecord(BaseModel):
     reason: HandoffReason
     customer_id: str
     order_id: str | None
-    tool_calls: list[ToolCall]
-    transcript: list[Message]
+    tool_calls: tuple[ToolCall]
+    transcript: tuple[Message]
     created_at: datetime

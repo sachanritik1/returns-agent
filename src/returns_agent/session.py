@@ -19,7 +19,7 @@ class Session:
     def add_message(self, role: Role, text: str, at: datetime) -> None:
         self.transcript.append(Message(role=role, text=text, at=at))
 
-    def add_tool_call(self, name: str, arguments: dict[str, Any], result: Any, ok: bool)-> None:
+    def add_tool_call(self, name: str, arguments: dict[str, Any], ok: bool, result : Any = None)-> None:
         self.tool_calls.append(ToolCall(name=name, arguments=arguments, result=result, ok=ok))
 
     def record_rejection(self, order_id: str, skus: Sequence[str], action: Action) -> int:
