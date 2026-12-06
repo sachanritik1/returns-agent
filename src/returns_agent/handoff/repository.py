@@ -1,6 +1,6 @@
 """In-memory store where a human agent can pick up handoffs."""
 
-from returns_agent.handoff import HandoffRecord
+from returns_agent.handoff.models import HandoffRecord
 from uuid import uuid4
 
 

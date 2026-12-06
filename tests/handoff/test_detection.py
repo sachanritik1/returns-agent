@@ -1,6 +1,6 @@
 import pytest
 
-from returns_agent.handoff import wants_human
+from returns_agent.handoff.detection import wants_human
 
 
 @pytest.mark.parametrize(

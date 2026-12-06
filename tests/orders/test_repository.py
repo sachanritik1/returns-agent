@@ -15,7 +15,7 @@ One example test is written for you. Write the rest yourself:
 
 import pytest
 
-from returns_agent.repository import OrderNotFoundError, OrderRepository
+from returns_agent.orders.repository import OrderNotFoundError, OrderRepository
 
 
 def test_get_order_returns_own_order(repo: OrderRepository) -> None:

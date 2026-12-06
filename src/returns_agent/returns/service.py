@@ -18,55 +18,17 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict
+from returns_agent.orders.repository import OrderRepository
+from returns_agent.policy.eligibility import check_eligibility
+from returns_agent.policy.models import Policy
+from returns_agent.returns.errors import (
+    NotEligibleError,
+    ProposalExpiredError,
+    ProposalNotFoundError,
+    UnknownSkuError,
+)
+from returns_agent.returns.models import Action, Proposal, ReturnRecord
 
-from returns_agent.eligibility import check_eligibility
-from returns_agent.models import Action, Policy
-from returns_agent.repository import OrderRepository
-
-
-class ProposalNotFoundError(Exception):
-    """Unknown proposal, or one that belongs to another customer (same error on purpose)."""
-
-
-class ProposalExpiredError(Exception):
-    pass
-
-
-class NotEligibleError(Exception):
-    def __init__(self, reasons: tuple[str, ...]) -> None:
-        super().__init__("; ".join(reasons))
-        self.reasons = reasons
-
-
-class UnknownSkuError(Exception):
-    def __init__(self, skus: tuple[str, ...]) -> None:
-        super().__init__(", ".join(skus))
-        self.skus = skus
-
-
-class Proposal(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    proposal_id: str
-    customer_id: str
-    order_id: str
-    skus: tuple[str, ...]
-    action: Action
-    summary: str
-    created_at: datetime
-    expires_at: datetime
-
-
-class ReturnRecord(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    return_id: str
-    customer_id: str
-    order_id: str
-    skus: tuple[str, ...]
-    action: Action
-    created_at: datetime
 
 
 ReturnKey = tuple[str, str, tuple[str, ...], str]

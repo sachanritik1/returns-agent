@@ -1,6 +1,16 @@
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from returns_agent.models import EligibilityResult, Order, Policy
+from returns_agent.orders.models import Order
+from returns_agent.policy.models import Policy
+
+
+@dataclass(frozen=True)
+class EligibilityResult:
+    sku: str
+    eligible: bool
+    reasons: tuple[str, ...]
+
 
 
 def check_eligibility(

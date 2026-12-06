@@ -1,24 +1,10 @@
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    ValidationError,
-    field_validator,
-    model_validator,
-)
-from pydantic.alias_generators import to_camel
+from pydantic import Field, ValidationError, field_validator, model_validator
 
-
-class APIModel(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-    )
+from returns_agent.common import APIModel
 
 
 type Category = Literal["electronics", "apparel", "home"]
@@ -55,28 +41,6 @@ class Order(APIModel):
         return self
 
 
-type Action = Literal["exchange", "refund"]
-
-
-@dataclass(frozen=True)
-class EligibilityResult:
-    sku: str
-    eligible: bool
-    reasons: tuple[str, ...]
-
-
-class CategoryRules(APIModel):
-    window_days: int = Field(gt=0, description="Return window in days for the category")
-
-
-class Policy(APIModel):
-    categories: dict[Category, CategoryRules]
-
-
-class PolicyLoadError(Exception):
-    """Policy could not be loaded or is invalid."""
-
-
 class OrderLoadError(Exception):
     """Order could not be loaded or is invalid."""
 
@@ -87,11 +51,3 @@ def load_order(path: Path) -> Order:
         return Order.model_validate_json(raw)
     except (OSError, ValidationError) as e:
         raise OrderLoadError(f"cannot load order from {path}") from e
-
-
-def load_policy(path: Path) -> Policy:
-    try:
-        raw = path.read_text()
-        return Policy.model_validate_json(raw)
-    except (OSError, ValidationError) as e:
-        raise PolicyLoadError(f"cannot load policy from {path}") from e

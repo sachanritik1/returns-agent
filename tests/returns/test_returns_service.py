@@ -5,15 +5,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from returns_agent.models import Policy
-from returns_agent.repository import OrderNotFoundError, OrderRepository
-from returns_agent.returns import (
+from returns_agent.policy.models import Policy
+from returns_agent.orders.repository import OrderNotFoundError, OrderRepository
+from returns_agent.returns.errors import (
     NotEligibleError,
     ProposalExpiredError,
     ProposalNotFoundError,
-    ReturnsService,
     UnknownSkuError,
 )
+from returns_agent.returns.service import ReturnsService
 
 IST = ZoneInfo("Asia/Kolkata")
 # ORD-2001 (CUS-221): one home item HM-LM-112, delivered 2026-08-05, 30 day window.

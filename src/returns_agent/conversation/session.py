@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
-from returns_agent.handoff import Message, ToolCall, Role
+from returns_agent.conversation.models import Message, Role, ToolCall
 from datetime import datetime
 from collections.abc import Sequence
 from typing import Any
-from returns_agent.models import Action
+from returns_agent.returns.models import Action
 
 def rejection_key(order_id: str, skus: Sequence[str], action: Action) -> str:
     return f"{order_id}|{','.join(sorted(set(skus)))}|{action}"

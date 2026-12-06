@@ -9,8 +9,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from returns_agent.eligibility import check_eligibility
-from returns_agent.models import EligibilityResult, Order, Policy
+from returns_agent.policy.eligibility import check_eligibility
+from returns_agent.orders.models import Order
+from returns_agent.policy.eligibility import EligibilityResult
+from returns_agent.policy.models import Policy
 
 IST = timezone(timedelta(hours=5, minutes=30))
 

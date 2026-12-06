@@ -3,8 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from returns_agent.models import Order, Policy, load_order, load_policy
-from returns_agent.repository import OrderRepository
+from returns_agent.orders.models import Order, load_order
+from returns_agent.policy.models import Policy, load_policy
+from returns_agent.orders.repository import OrderRepository
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

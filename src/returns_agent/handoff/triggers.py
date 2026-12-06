@@ -1,19 +1,20 @@
 """When should the conversation be handed to a human?
 
 These checks run in code, not in the model. `check_handoff` only decides and
-returns a reason; building the HandoffRecord happens elsewhere.
+returns a reason; building the HandoffRecord happens in handoff/service.py.
 """
 
-from returns_agent.handoff import HandoffReason, Role, wants_human, HandoffRecord
-from returns_agent.repository import OrderNotFoundError
-from returns_agent.returns import (
+from returns_agent.conversation.models import Role
+from returns_agent.conversation.session import Session
+from returns_agent.handoff.detection import wants_human
+from returns_agent.handoff.models import HandoffReason
+from returns_agent.orders.repository import OrderNotFoundError
+from returns_agent.returns.errors import (
     NotEligibleError,
     ProposalExpiredError,
     ProposalNotFoundError,
     UnknownSkuError,
 )
-from returns_agent.session import Session
-from datetime import datetime
 
 MAX_REJECTIONS = 3
 
@@ -61,14 +62,3 @@ def check_handoff(session: Session, error: Exception | None = None) -> HandoffRe
         return HandoffReason.REJECTED_N_TIMES
 
     return None
-
-def build_handoff_record(session: Session, reason: HandoffReason, created_at:datetime, order_id : str | None = None) -> HandoffRecord:
-    
-    return HandoffRecord(
-        reason=reason,
-        customer_id=session.customer_id,
-        tool_calls=tuple(session.tool_calls),
-        transcript=tuple(session.transcript),
-        order_id=order_id,
-        created_at=created_at
-    )

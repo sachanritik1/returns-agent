@@ -8,10 +8,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from returns_agent.handoff import HandoffReason, Role
-from returns_agent.handoff_service import handoff_to_human
-from returns_agent.handoff_store import HandoffNotFoundError, HandoffRepository
-from returns_agent.session import Session
+from returns_agent.conversation.models import Role
+from returns_agent.handoff.models import HandoffReason
+from returns_agent.handoff.service import handoff_to_human
+from returns_agent.handoff.repository import HandoffNotFoundError, HandoffRepository
+from returns_agent.conversation.session import Session
 
 NOW = datetime(2026, 8, 6, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
 

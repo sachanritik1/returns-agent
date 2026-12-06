@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from returns_agent.models import Order
+from returns_agent.orders.models import Order
 
 
 class OrderNotFoundError(Exception):

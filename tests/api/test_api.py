@@ -25,8 +25,9 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from returns_agent.api import create_app
-from returns_agent.models import Order, Policy
-from returns_agent.repository import OrderRepository
+from returns_agent.orders.models import Order
+from returns_agent.policy.models import Policy
+from returns_agent.orders.repository import OrderRepository
 
 
 @pytest.fixture

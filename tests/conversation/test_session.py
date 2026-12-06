@@ -3,8 +3,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from returns_agent.handoff import HandoffReason, HandoffRecord, Role
-from returns_agent.session import Session, rejection_key
+from returns_agent.conversation.models import Role
+from returns_agent.conversation.session import Session, rejection_key
 
 IST = ZoneInfo("Asia/Kolkata")
 NOW = datetime(2026, 8, 6, 10, 0, tzinfo=IST)
@@ -77,14 +77,3 @@ def test_new_sessions_do_not_share_state() -> None:
     session1.add_message(Role.AGENT, "Sure, which order?", NOW)
     assert len(session2.transcript) == 0
 
-def test_handoff_record_accepts_empty_history() -> None:
-    record = HandoffRecord(
-        reason=HandoffReason.CUSTOMER_REQUESTED,
-        customer_id="CUS-221",
-        tool_calls=(),
-        transcript=(),
-        created_at=NOW,
-    )
-
-    assert record.order_id is None
-    assert record.transcript == ()

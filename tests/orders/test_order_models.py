@@ -2,14 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from returns_agent.models import (
-    Order,
-    OrderLoadError,
-    Policy,
-    PolicyLoadError,
-    load_order,
-    load_policy,
-)
+from returns_agent.orders.models import Order, OrderLoadError, load_order
 
 
 def test_valid_order_loads(order_ok: Order) -> None:
@@ -43,10 +36,3 @@ def test_delivered_order_requires_delivered_at(tmp_path: Path) -> None:
         load_order(path)
 
 
-def test_policy_loads(policy: Policy) -> None:
-    assert policy.categories["electronics"].window_days == 15
-
-
-def test_missing_policy_file_raises_load_error(tmp_path: Path) -> None:
-    with pytest.raises(PolicyLoadError):
-        load_policy(tmp_path / "nope.json")

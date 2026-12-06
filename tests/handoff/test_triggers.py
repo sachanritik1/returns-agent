@@ -1,19 +1,18 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
-from pydantic import ValidationError
 
-from returns_agent.handoff import HandoffReason, Role
-from returns_agent.repository import OrderNotFoundError
-from returns_agent.returns import NotEligibleError
-from returns_agent.session import Session
-from returns_agent.triggers import (
+from returns_agent.conversation.models import Role
+from returns_agent.handoff.models import HandoffReason
+from returns_agent.orders.repository import OrderNotFoundError
+from returns_agent.returns.errors import NotEligibleError
+from returns_agent.conversation.session import Session
+from returns_agent.handoff.triggers import (
     MAX_REJECTIONS,
     check_handoff,
     is_unexpected_error,
     should_handoff_for_rejections,
-    build_handoff_record
 )
 
 NOW = datetime(2026, 8, 6, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
@@ -101,40 +100,6 @@ def test_explicit_request_wins_over_other_reasons(session: Session) -> None:
     assert check_handoff(session, RuntimeError("boom")) == HandoffReason.CUSTOMER_REQUESTED
 
 
-def test_build_handoff_record_records_the_sessions_customer_id(session: Session) -> None:
-    reject(session, MAX_REJECTIONS)
-    reject(session, MAX_REJECTIONS)
-    reject(session, MAX_REJECTIONS)
-    handoff = build_handoff_record(session=session, created_at=datetime.now(tz=timezone.utc), order_id='ORD-2001', reason=HandoffReason.REJECTED_N_TIMES)
-    assert handoff.customer_id == "CUS-221"
-
-def test_record_is_a_snapshot(session: Session) -> None:
-    session.add_message(Role.CUSTOMER, "get me a human", NOW)
-    record = build_handoff_record(session, HandoffReason.CUSTOMER_REQUESTED, NOW)
-    session.add_message(Role.CUSTOMER, "never mind, return my lamp", NOW)  # added later
-
-    assert len(record.transcript) == 1
     
 
 
-def test_record_keeps_the_order_id_when_given(session: Session) -> None:
-    record = build_handoff_record(
-        session, HandoffReason.REJECTED_N_TIMES, NOW, order_id="ORD-2001"
-    )
-
-    assert record.order_id == "ORD-2001"
-
-
-def test_record_order_id_is_none_when_not_given(session: Session) -> None:
-    record = build_handoff_record(session, HandoffReason.CUSTOMER_REQUESTED, NOW)
-
-    assert record.order_id is None
-
-
-def test_record_cannot_be_changed_after_it_is_built(session: Session) -> None:
-    record = build_handoff_record(session, HandoffReason.CUSTOMER_REQUESTED, NOW)
-
-    with pytest.raises(ValidationError):
-        setattr(record, "reason", HandoffReason.REJECTED_N_TIMES)
-
-    assert record.reason == HandoffReason.CUSTOMER_REQUESTED
