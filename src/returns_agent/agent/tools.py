@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 from returns_agent.conversation.session import Session
@@ -20,7 +20,7 @@ class GetOrderArgs(StrictArgs):
     order_id: str
 
 class ListRecentOrdersArgs(StrictArgs):
-    limit: int
+    limit: int = Field(default=5, gt=0, le=20)
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ def build_registry(repo: OrderRepository) -> dict[str, ToolSpec]:
     
     return {
         "get_order": ToolSpec("get_order", GetOrderArgs, get_order),
-        "list_recent_orders": ToolSpec("list_recent_roders", ListRecentOrdersArgs, list_recent_orders)
+        "list_recent_orders": ToolSpec("list_recent_orders", ListRecentOrdersArgs, list_recent_orders)
     }
 
 def failed(request: ToolRequest, message: str) -> ToolCall:
