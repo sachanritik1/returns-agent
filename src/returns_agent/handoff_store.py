@@ -14,15 +14,15 @@ class HandoffRepository:
 
     def add(self, record: HandoffRecord) -> str:
         """Store the record and return its new handoff id (for example "HND-1a2b3c4d")."""
-        handof_id = f"HND-{uuid4().hex[:8]}"
-        self._records[handof_id] = record
-        return handof_id
+        handoff_id = f"HND-{uuid4().hex[:8]}"
+        self._records[handoff_id] = record
+        return handoff_id
 
     def get(self, handoff_id: str) -> HandoffRecord:
         """Return the record, or raise HandoffNotFoundError."""
         record = self._records.get(handoff_id)
         if record is None:
-            raise HandoffNotFoundError 
+            raise HandoffNotFoundError(handoff_id)
         return record
 
     def list_all(self) -> list[HandoffRecord]:

@@ -28,5 +28,9 @@ class Session:
         self.rejection_count[key] = self.rejection_count.get(key, 0) + 1
         return self.rejection_count[key]
 
+    @property
+    def handed_off(self) -> bool:
+        return self.handoff_id is not None
+
     def mark_handed_off(self, handoff_id: str) -> None:
         self.handoff_id = handoff_id

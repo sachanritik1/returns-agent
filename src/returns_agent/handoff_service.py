@@ -18,7 +18,7 @@ def handoff_to_human(
     """Hand the conversation to a person and return the handoff id.
     """
 
-    if session.handoff_id:
+    if session.handoff_id is not None:
         return session.handoff_id
         
     record = build_handoff_record(session=session, reason=reason, order_id=order_id, created_at=now)
