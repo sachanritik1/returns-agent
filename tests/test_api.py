@@ -42,7 +42,8 @@ def test_health(client: TestClient) -> None:
 
 
 def get_as(client: TestClient, path: str, customer_id: str) -> Response:
-    return client.get(path, headers={"X-Customer-Id": customer_id})
+    response: Response = client.get(path, headers={"X-Customer-Id": customer_id})
+    return response
 
 
 def test_get_order_not_found(client: TestClient) -> None:
@@ -140,7 +141,8 @@ class MutableClock:
 
 
 def post_as(client: TestClient, path: str, customer_id: str, body: dict[str, object]) -> Response:
-    return client.post(path, json=body, headers={"X-Customer-Id": customer_id})
+    response: Response = client.post(path, json=body, headers={"X-Customer-Id": customer_id})
+    return response
 
 
 PROPOSE_BODY: dict[str, object] = {"order_id": "ORD-2001", "skus": ["HM-LM-112"], "action": "refund"}
