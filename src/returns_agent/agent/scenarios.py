@@ -17,25 +17,26 @@ class Scenario:
 SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         name="Test Scenario 1",
-        customer_id="customer1",
-        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is 12345."),
+        customer_id="CUS-221",
+        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2001."),
         script=(
             ModelReply(text="Sure, I can help you with that."),
             ModelReply(text="I can initiate a return for your order. Please provide your order number."),
             ModelReply(
                 tool_request=ToolRequest(
                     "get_order",
-                    {"order_id": "12345"},
+                    {"order_id": "ORD-2001"},
                 )
             ),
             ModelReply(
                 tool_request=ToolRequest(
                     "propose_return",
-                    {"order_id": "12345", "skus": ["item1"], "action": "refund"},
+                    {"order_id": "ORD-2001", "skus": ["HM-LM-112"], "action": "refund"},
                 )
             ),
+            ModelReply(text="I can refund the lamp. Please press Confirm."),
         ),
-        expect_kind=TurnKind.REPLY,
+        expect_kind=TurnKind.AWAITING_CONFIRMATION,
         expect_tools=(
             "get_order",
             "propose_return"
