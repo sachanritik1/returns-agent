@@ -43,6 +43,34 @@ SCENARIOS: tuple[Scenario, ...] = (
         ),
         expect_tool_ok=True,
     ),
+    Scenario(
+        name="an item that is not eligible for return",
+        customer_id="CUS-221",
+        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2002."),
+        script=(
+            ModelReply(text="Sure, I can help you with that."),
+            ModelReply(text="I can initiate a return for your order. Please provide your order number."),
+            ModelReply(
+                tool_request=ToolRequest(
+                    "get_order",
+                    {"order_id": "ORD-2002"},
+                )
+            ),
+            ModelReply(
+                tool_request=ToolRequest(
+                    "propose_return",
+                    {"order_id": "ORD-2002", "skus": ["HM-LM-112"], "action": "refund"},
+                )
+            ),
+            ModelReply(text="I'm sorry, but the lamp is not eligible for a refund."),
+        ),
+        expect_kind=TurnKind.REPLY,
+        expect_tools=(
+            "get_order",
+            "propose_return"
+        ),
+        expect_tool_ok=False,
+    ),
 )  
 
 
