@@ -22,6 +22,7 @@ class Scenario:
     expect_tools: tuple[str, ...] = ()   # tools called, in order
     expect_handoff: HandoffReason | None = None
     expect_tool_ok: bool | None = None   # did the last tool call succeed?
+    expect_error: str | None = None
     now: datetime = INSIDE_WINDOW        # the clock the scenario runs at
 
 SCENARIOS: tuple[Scenario, ...] = (
@@ -54,7 +55,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         expect_tool_ok=True,
     ),
     Scenario(
-        name="an item that is not eligible for return",
+        name="An item that is outside the return window",
         customer_id="CUS-221",
         messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2002."),
         script=(
@@ -80,7 +81,31 @@ SCENARIOS: tuple[Scenario, ...] = (
             "propose_return"
         ),
         expect_tool_ok=False,
+        expect_error="window expired",
         now=OUTSIDE_WINDOW,
+    ),
+
+    Scenario(
+        name="Item is not part of the order",
+        customer_id="CUS-221",
+        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2001."),
+        script=(
+            ModelReply(text="Sure, I can help you with that."),
+            ModelReply(text="I can initiate a return for your order. Please provide your order number."),
+            ModelReply(
+                tool_request=ToolRequest(
+                    "get_order",
+                    {"order_id": "ORD-404"},   
+                )
+            ),
+            ModelReply(text="I'm sorry, but I couldn't find that order. Please check the order number and try again."),
+        ),
+        expect_kind=TurnKind.REPLY,
+        expect_tools=(
+            "get_order",
+        ),
+        expect_tool_ok=False,
+        expect_error="ORD-404",
     ),
 )  
 
