@@ -115,7 +115,12 @@ def main() -> int:
     make_model = real_model if args.real else scripted_model
     scenarios = [sc for sc in SCENARIOS if args.only.lower() in sc.name.lower()]
     failed = 0
+    skipped = 0
     for scenario in scenarios:
+        if args.real and scenario.scripted_only:
+            skipped += 1
+            print(f"SKIP  {scenario.name}  (scripted only)")
+            continue
         all_problems: list[list[str]] = []
         for _ in range(args.runs):
             try:
@@ -130,7 +135,8 @@ def main() -> int:
             print(f"FAIL  {scenario.name}" + (f"  ({passed}/{args.runs} runs passed)" if args.runs > 1 else ""))
             for p in next(p for p in all_problems if p):  # show the first failing run
                 print(f"        - {p}")
-    print(f"\n{len(scenarios) - failed}/{len(scenarios)} passed")
+    ran = len(scenarios) - skipped
+    print(f"\n{ran - failed}/{ran} passed" + (f", {skipped} skipped" if skipped else ""))
     return 1 if failed else 0
 
 
