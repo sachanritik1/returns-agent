@@ -30,6 +30,9 @@ from returns_agent.returns.service import ReturnsService
 FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 
+# Looking things up has no side effects, so a real model may do it in any order or skip it.
+READ_ONLY_TOOLS = {"get_order", "list_recent_orders"}
+
 ModelFactory = Callable[[Scenario, dict[str, ToolSpec]], LanguageModel]
 
 
@@ -41,8 +44,14 @@ def real_model(scenario: Scenario, registry: dict[str, ToolSpec]) -> LanguageMod
     return OpenRouterModel(load_settings(), registry)
 
 
-def run_scenario(scenario: Scenario, make_model: ModelFactory = scripted_model) -> list[str]:
-    """Returns a list of problems. Empty list means the scenario passed."""
+def run_scenario(
+    scenario: Scenario, make_model: ModelFactory = scripted_model, strict_tools: bool = True
+) -> list[str]:
+    """Returns a list of problems. Empty list means the scenario passed.
+
+    strict_tools=False (real model): lookups are ignored when comparing tools, only the
+    tools that change something (propose_return) must match.
+    """
     orders = [Order.model_validate(o) for o in json.loads((FIXTURES / "orders.json").read_text())]
     repo = OrderRepository(orders)
     policy = load_policy(FIXTURES / "policy.json")
@@ -61,8 +70,12 @@ def run_scenario(scenario: Scenario, make_model: ModelFactory = scripted_model) 
         problems.append(f"outcome: expected {scenario.expect_kind}, got {result and result.kind}")
 
     tools = tuple(call.name for call in session.tool_calls)
-    if tools != scenario.expect_tools:
-        problems.append(f"tools: expected {scenario.expect_tools}, got {tools}")
+    expected_tools = scenario.expect_tools
+    if not strict_tools:
+        tools = tuple(t for t in tools if t not in READ_ONLY_TOOLS)
+        expected_tools = tuple(t for t in expected_tools if t not in READ_ONLY_TOOLS)
+    if tools != expected_tools:
+        problems.append(f"tools: expected {expected_tools}, got {tools}")
 
     if scenario.expect_tool_ok is not None:
         last_ok = session.tool_calls[-1].ok if session.tool_calls else None
@@ -106,7 +119,7 @@ def main() -> int:
         all_problems: list[list[str]] = []
         for _ in range(args.runs):
             try:
-                all_problems.append(run_scenario(scenario, make_model))
+                all_problems.append(run_scenario(scenario, make_model, strict_tools=not args.real))
             except Exception as e:  # a crashing scenario is a failing scenario
                 all_problems.append([f"crashed: {type(e).__name__}: {e}"])
         passed = sum(1 for p in all_problems if not p)

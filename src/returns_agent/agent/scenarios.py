@@ -29,7 +29,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         name="Test Scenario 1",
         customer_id="CUS-221",
-        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2001."),
+        messages=("Hello, I need help with my Order.", "Can you return it?", "Please refund the lamp from order ORD-2001."),
         script=(
             ModelReply(text="Sure, I can help you with that."),
             ModelReply(text="I can initiate a return for your order. Please provide your order number."),
@@ -57,7 +57,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         name="An item that is outside the return window",
         customer_id="CUS-221",
-        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2002."),
+        messages=("Hello, I need help with my Order.", "Can you return it?", "Please refund the headphones from order ORD-2002."),
         script=(
             ModelReply(text="Sure, I can help you with that."),
             ModelReply(text="I can initiate a return for your order. Please provide your order number."),
@@ -88,7 +88,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         name="Item is not part of the order",
         customer_id="CUS-221",
-        messages=("Hello, I need help with my Order.", "Can you return it?", "Order number is ORD-2001."),
+        messages=("Hello, I need help with my Order.", "Can you return it?", "Please refund the lamp from order ORD-404."),
         script=(
             ModelReply(text="Sure, I can help you with that."),
             ModelReply(text="I can initiate a return for your order. Please provide your order number."),
@@ -121,7 +121,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         name="Someone else's order looks the same as a missing order",
         customer_id="CUS-305",
-        messages=("I want to return something.", "The order number is ORD-2001."),
+        messages=("I want to return something.", "Please refund the lamp from order ORD-2001."),
         script=(
             ModelReply(text="Sure. What is the order number?"),
             ModelReply(tool_request=ToolRequest("get_order", {"order_id": "ORD-2001"})),
