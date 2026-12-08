@@ -105,7 +105,7 @@ SCENARIOS: tuple[Scenario, ...] = (
             "get_order",
         ),
         expect_tool_ok=False,
-        expect_error="ORD-404",
+        expect_error="Order not found",
     ),
 )  
 

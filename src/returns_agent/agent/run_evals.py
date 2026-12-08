@@ -47,6 +47,12 @@ def run_scenario(scenario: Scenario) -> list[str]:
         if last_ok != scenario.expect_tool_ok:
             problems.append(f"last tool ok: expected {scenario.expect_tool_ok}, got {last_ok}")
 
+    if scenario.expect_error is not None:
+        last = session.tool_calls[-1] if session.tool_calls else None
+        error = str(last.result.get("error", "")) if last and last.result else ""
+        if scenario.expect_error not in error:
+            problems.append(f"error: expected it to contain {scenario.expect_error!r}, got {error!r}")
+
     reason = store.get(session.handoff_id).reason if session.handoff_id else None
     if reason != scenario.expect_handoff:
         problems.append(f"handoff: expected {scenario.expect_handoff}, got {reason}")
