@@ -107,6 +107,16 @@ SCENARIOS: tuple[Scenario, ...] = (
         expect_tool_ok=False,
         expect_error="Order not found",
     ),
+    Scenario(
+        name="The customer asking for a human",
+        customer_id="CUS-221",
+        messages=("Hello, I need help with my Order.", "I want to speak to a human."),
+        script=(
+            ModelReply(text="Sure, I can help you with that."),
+        ),
+        expect_kind=TurnKind.HANDED_OFF,
+        expect_handoff=HandoffReason.CUSTOMER_REQUESTED,
+    ),
 )  
 
 
