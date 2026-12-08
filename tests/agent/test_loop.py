@@ -251,3 +251,46 @@ def test_model_failure_is_logged_with_its_cause(
     Agent(BrokenModel(), registry, store, clock).handle_message(session, "hi")
 
     assert "model API down" in caplog.text
+
+
+def test_a_return_conversation_is_logged_as_short_readable_lines(
+    session: Session,
+    registry: dict[str, ToolSpec],
+    store: HandoffRepository,
+    clock: MutableClock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("INFO", logger="returns_agent.agent.loop")
+    model = ScriptedModel([ModelReply(tool_request=PROPOSE), ModelReply(text="Please press Confirm.")])
+
+    Agent(model, registry, store, clock).handle_message(session, "Refund the lamp from ORD-2001")
+
+    lines = [r.getMessage() for r in caplog.records]
+    assert lines[0] == "customer: Refund the lamp from ORD-2001"
+    assert lines[1].startswith("tool propose_return(order_id='ORD-2001', skus=['HM-LM-112'], action='refund') -> ok:")
+    assert lines[2] == "agent: Please press Confirm."
+    assert lines[3].startswith("awaiting confirmation: proposal ")
+
+
+def test_a_failed_tool_is_logged_with_its_error_text(
+    session: Session,
+    registry: dict[str, ToolSpec],
+    store: HandoffRepository,
+    clock: MutableClock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("INFO", logger="returns_agent.agent.loop")
+    clock.now = OUTSIDE_WINDOW
+    model = ScriptedModel([ModelReply(tool_request=PROPOSE), ModelReply(text="Sorry, it has expired.")])
+
+    Agent(model, registry, store, clock).handle_message(session, "Refund the lamp")
+
+    tool_line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("tool "))
+    assert "-> ERROR:" in tool_line and "window expired" in tool_line
+
+
+def test_long_values_are_cut_short_in_logs() -> None:
+    from returns_agent.agent.loop import _short
+
+    assert len(_short("x" * 1000)) == 200
+    assert _short("a\n  b") == "a b"

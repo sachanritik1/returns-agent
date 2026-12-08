@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ from pydantic import ValidationError
 from returns_agent.agent.llm import LanguageModel
 from returns_agent.agent.tools import ToolSpec
 from returns_agent.conversation.session import Session
-from returns_agent.conversation.models import Role
+from returns_agent.conversation.models import Role, ToolCall
 from returns_agent.handoff.repository import HandoffRepository
 from returns_agent.handoff.models import HandoffReason
 from returns_agent.handoff.triggers import check_handoff
@@ -20,6 +21,23 @@ from returns_agent.agent.tools import ProposeReturnArgs, run_tool
 logger = logging.getLogger(__name__)
 
 MAX_MODEL_CALLS = 6  # per customer message
+
+
+def _short(value: Any, limit: int = 200) -> str:
+    """One-line, length-limited text for log lines."""
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _describe_tool_call(call: ToolCall) -> str:
+    args = ", ".join(f"{key}={value!r}" for key, value in call.arguments.items())
+    if call.ok:
+        outcome = f"ok: {_short(call.result)}"
+    else:
+        error = call.result.get("error") if isinstance(call.result, dict) else call.result
+        outcome = f"ERROR: {_short(error)}"
+    return f"tool {call.name}({args}) -> {outcome}"
 
 
 class TurnKind(str, Enum):
@@ -54,6 +72,7 @@ class Agent:
             return self._handed_off(session)
 
         session.add_message(Role.CUSTOMER, customer_text, self._clock())
+        logger.info("customer: %s", _short(customer_text))
         reason = check_handoff(session)
         if reason is not None:
             return self._hand_off(session, reason)
@@ -61,13 +80,16 @@ class Agent:
         for _ in range(MAX_MODEL_CALLS):
             try:
                 reply = self._model.reply(session.transcript, session.tool_calls, list(self._registry))
-            except Exception:  # the model is a network call: any failure here is unexpected
-                logger.exception("model call failed, handing off")
+            except Exception as e:  # the model is a network call: any failure here is unexpected
+                logger.error("model call failed, handing off: %s: %s", type(e).__name__, e)
+                logger.debug("traceback", exc_info=True)
                 return self._hand_off(session, HandoffReason.UNEXPECTED_FAILURE)
 
             if reply.text is not None:
                 session.add_message(Role.AGENT, reply.text, self._clock())
+                logger.info("agent: %s", _short(reply.text, limit=400))
                 if session.pending_proposal_id is not None:
+                    logger.info("awaiting confirmation: proposal %s", session.pending_proposal_id)
                     return TurnResult(
                         kind=TurnKind.AWAITING_CONFIRMATION,
                         text=reply.text,
@@ -78,12 +100,13 @@ class Agent:
             if reply.tool_request is not None:
                 try:
                     tool_call = run_tool(self._registry, session, reply.tool_request)
-                except Exception:
+                except Exception as e:
                     # not one of the normal "no" answers: a person should look at it
-                    logger.exception("tool %s crashed, handing off", reply.tool_request.name)
+                    logger.error("tool %s crashed, handing off: %s: %s", reply.tool_request.name, type(e).__name__, e)
+                    logger.debug("traceback", exc_info=True)
                     return self._hand_off(session, HandoffReason.UNEXPECTED_FAILURE)
 
-                logger.info("tool %s ok=%s result=%s", tool_call.name, tool_call.ok, tool_call.result)
+                logger.info(_describe_tool_call(tool_call))
                 session.add_tool_call(
                     name=tool_call.name,
                     arguments=tool_call.arguments,
@@ -109,7 +132,7 @@ class Agent:
         session.record_rejection(args.order_id, args.skus, args.action)
 
     def _hand_off(self, session: Session, reason: HandoffReason) -> TurnResult:
-        logger.info("handing off to a human: %s", reason.value)
+        logger.info("handoff: %s", reason.value)
         handoff_to_human(session, reason, self._store, self._clock())
         return self._handed_off(session)
 

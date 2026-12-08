@@ -98,7 +98,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run the eval scenarios.")
     parser.add_argument("--real", action="store_true", help="use the real model from .env instead of the scripts")
     parser.add_argument("--runs", type=int, default=1, help="runs per scenario (useful with --real)")
-    parser.add_argument("--verbose", action="store_true", help="log every model request and response")
+    parser.add_argument("--verbose", action="store_true", help="also log tracebacks for failures")
     parser.add_argument("--only", default="", help="run only scenarios whose name contains this text")
     args = parser.parse_args()
     logging.basicConfig(
