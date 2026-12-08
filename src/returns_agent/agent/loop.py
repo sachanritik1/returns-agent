@@ -56,7 +56,10 @@ class Agent:
             return self._hand_off(session, reason)
 
         for _ in range(MAX_MODEL_CALLS):
-            reply = self._model.reply(session.transcript, session.tool_calls, list(self._registry))
+            try:
+                reply = self._model.reply(session.transcript, session.tool_calls, list(self._registry))
+            except Exception:  # the model is a network call: any failure here is unexpected
+                return self._hand_off(session, HandoffReason.UNEXPECTED_FAILURE)
 
             if reply.text is not None:
                 session.add_message(Role.AGENT, reply.text, self._clock())

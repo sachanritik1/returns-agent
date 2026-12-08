@@ -1,15 +1,24 @@
 """Runs every scenario against the real agent loop and prints PASS / FAIL.
 
-Usage: uv run python -m returns_agent.agent.run_evals
+Usage:
+  uv run python -m returns_agent.agent.run_evals                 # scripted model (guardrail checks)
+  uv run --env-file .env python -m returns_agent.agent.run_evals --real [--runs 3] [--only expired]
+
+With --real the scripted replies are ignored: a real model (OpenRouter) gets the same
+customer messages and has to choose the tools itself.
 """
+import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
-from returns_agent.agent.llm import ScriptedModel
+from returns_agent.agent.llm import LanguageModel, ScriptedModel
 from returns_agent.agent.loop import Agent
 from returns_agent.agent.scenarios import SCENARIOS, Scenario
-from returns_agent.agent.tools import build_registry
+from returns_agent.agent.openrouter import OpenRouterModel
+from returns_agent.agent.tools import ToolSpec, build_registry
+from returns_agent.config import ConfigError, load_settings
 from returns_agent.conversation.session import Session
 from returns_agent.handoff.repository import HandoffRepository
 from returns_agent.orders.models import Order
@@ -20,7 +29,18 @@ from returns_agent.returns.service import ReturnsService
 FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 
-def run_scenario(scenario: Scenario) -> list[str]:
+ModelFactory = Callable[[Scenario, dict[str, ToolSpec]], LanguageModel]
+
+
+def scripted_model(scenario: Scenario, registry: dict[str, ToolSpec]) -> LanguageModel:
+    return ScriptedModel(list(scenario.script))
+
+
+def real_model(scenario: Scenario, registry: dict[str, ToolSpec]) -> LanguageModel:
+    return OpenRouterModel(load_settings(), registry)
+
+
+def run_scenario(scenario: Scenario, make_model: ModelFactory = scripted_model) -> list[str]:
     """Returns a list of problems. Empty list means the scenario passed."""
     orders = [Order.model_validate(o) for o in json.loads((FIXTURES / "orders.json").read_text())]
     repo = OrderRepository(orders)
@@ -28,7 +48,8 @@ def run_scenario(scenario: Scenario) -> list[str]:
     service = ReturnsService(repo, policy, lambda: scenario.now)
     store = HandoffRepository()
     session = Session(session_id=f"EVAL-{scenario.name}", customer_id=scenario.customer_id)
-    agent = Agent(ScriptedModel(list(scenario.script)), build_registry(repo, service), store, lambda: scenario.now)
+    registry = build_registry(repo, service)
+    agent = Agent(make_model(scenario, registry), registry, store, lambda: scenario.now)
 
     result = None
     for message in scenario.messages:
@@ -60,20 +81,37 @@ def run_scenario(scenario: Scenario) -> list[str]:
 
 
 def main() -> int:
-    failed = 0
-    for scenario in SCENARIOS:
+    parser = argparse.ArgumentParser(description="Run the eval scenarios.")
+    parser.add_argument("--real", action="store_true", help="use the real model from .env instead of the scripts")
+    parser.add_argument("--runs", type=int, default=1, help="runs per scenario (useful with --real)")
+    parser.add_argument("--only", default="", help="run only scenarios whose name contains this text")
+    args = parser.parse_args()
+
+    if args.real:
         try:
-            problems = run_scenario(scenario)
-        except Exception as e:  # a crashing scenario is a failing scenario
-            problems = [f"crashed: {type(e).__name__}: {e}"]
-        if problems:
-            failed += 1
-            print(f"FAIL  {scenario.name}")
-            for p in problems:
-                print(f"        - {p}")
+            load_settings()  # fail once, early, instead of once per scenario
+        except ConfigError as e:
+            print(f"cannot run with --real: {e}")
+            return 2
+    make_model = real_model if args.real else scripted_model
+    scenarios = [sc for sc in SCENARIOS if args.only.lower() in sc.name.lower()]
+    failed = 0
+    for scenario in scenarios:
+        all_problems: list[list[str]] = []
+        for _ in range(args.runs):
+            try:
+                all_problems.append(run_scenario(scenario, make_model))
+            except Exception as e:  # a crashing scenario is a failing scenario
+                all_problems.append([f"crashed: {type(e).__name__}: {e}"])
+        passed = sum(1 for p in all_problems if not p)
+        if passed == args.runs:
+            print(f"PASS  {scenario.name}" + (f"  ({passed}/{args.runs} runs)" if args.runs > 1 else ""))
         else:
-            print(f"PASS  {scenario.name}")
-    print(f"\n{len(SCENARIOS) - failed}/{len(SCENARIOS)} passed")
+            failed += 1
+            print(f"FAIL  {scenario.name}" + (f"  ({passed}/{args.runs} runs passed)" if args.runs > 1 else ""))
+            for p in next(p for p in all_problems if p):  # show the first failing run
+                print(f"        - {p}")
+    print(f"\n{len(scenarios) - failed}/{len(scenarios)} passed")
     return 1 if failed else 0
 
 

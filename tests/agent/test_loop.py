@@ -220,3 +220,22 @@ def test_model_that_never_answers_is_stopped(
     assert result.handoff_id is not None
     assert store.get(result.handoff_id).reason == HandoffReason.TOO_MANY_STEPS
     assert len(model.transcript_lengths) == MAX_MODEL_CALLS
+
+
+class BrokenModel:
+    """A model whose API call always fails (timeout, HTTP 500, bad response...)."""
+
+    def reply(self, transcript: Any, tool_calls: Any, tool_names: Any) -> ModelReply:
+        raise RuntimeError("model API down")
+
+
+def test_model_failure_hands_off(
+    session: Session, registry: dict[str, ToolSpec], store: HandoffRepository, clock: MutableClock
+) -> None:
+    agent = Agent(BrokenModel(), registry, store, clock)
+
+    result = agent.handle_message(session, "I want to return my lamp")
+
+    assert result.kind == TurnKind.HANDED_OFF
+    assert result.handoff_id is not None
+    assert store.get(result.handoff_id).reason == HandoffReason.UNEXPECTED_FAILURE

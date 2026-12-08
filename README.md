@@ -64,10 +64,11 @@ The model in the evals is a `ScriptedModel`, so they test the guardrails around 
 ## Running with a real model (OpenRouter)
 
 ```bash
-uv add httpx                # one time: the HTTP client moves from dev to main dependencies
 cp .env.example .env        # then fill in OPENROUTER_API_KEY and OPENROUTER_MODEL
-uv run --env-file .env python -m returns_agent.agent.run_evals
+uv run --env-file .env python -m returns_agent.agent.run_evals --real --runs 3
 ```
+
+`--real` ignores the scripted replies and lets the real model choose the tools. Use `--runs N` to repeat each scenario (the model is not deterministic) and `--only text` to run one scenario and save cost. The adapter in `agent/openrouter.py` uses only the standard library. If the model API fails, the agent hands off to a human (`UNEXPECTED_FAILURE`).
 
 `.env` is git-ignored. Settings are read in `returns_agent/config.py`, and the API key is hidden from `repr` so it cannot leak into logs.
 
