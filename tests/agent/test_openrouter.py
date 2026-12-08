@@ -246,3 +246,14 @@ def test_response_and_errors_are_logged_without_the_key(
     assert "model response" in text and "Which order?" in text
     assert "rate limited" in text  # the raw error body is kept, so we can see why it failed
     assert "sk-or-test-123" not in text
+
+
+def test_tls_context_verifies_certificates() -> None:
+    import ssl
+
+    from returns_agent.agent.openrouter import _ssl_context
+
+    context = _ssl_context()
+
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True

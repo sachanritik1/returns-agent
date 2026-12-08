@@ -6,6 +6,7 @@ Uses only the standard library, so it needs no extra dependency.
 """
 import json
 import logging
+import ssl
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
@@ -109,6 +110,19 @@ class _ResponseOut(BaseModel):
     choices: list[_ChoiceOut]
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """TLS settings that trust the certifi CA bundle when it is installed.
+
+    python.org builds of Python on macOS ship without root certificates, which fails with
+    CERTIFICATE_VERIFY_FAILED. certifi (a dependency of httpx) carries a current bundle.
+    """
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def _post(settings: Settings, payload: dict[str, Any]) -> dict[str, Any]:
     request = urllib.request.Request(
         f"{settings.base_url.rstrip('/')}/chat/completions",
@@ -117,7 +131,7 @@ def _post(settings: Settings, payload: dict[str, Any]) -> dict[str, Any]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=settings.timeout_seconds) as response:
+        with urllib.request.urlopen(request, timeout=settings.timeout_seconds, context=_ssl_context()) as response:
             body = json.loads(response.read())
     except urllib.error.HTTPError as e:
         detail = e.read()[:300].decode(errors="replace")
