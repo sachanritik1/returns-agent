@@ -4,9 +4,7 @@ Usage: uv run python -m returns_agent.agent.run_evals
 """
 import json
 import sys
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from returns_agent.agent.llm import ScriptedModel
 from returns_agent.agent.loop import Agent
@@ -20,8 +18,6 @@ from returns_agent.policy.models import load_policy
 from returns_agent.returns.service import ReturnsService
 
 FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
-# ORD-2001 was delivered 2026-08-05, so this is inside its 30 day window
-NOW = datetime(2026, 8, 6, tzinfo=ZoneInfo("Asia/Kolkata"))
 
 
 def run_scenario(scenario: Scenario) -> list[str]:
@@ -29,10 +25,10 @@ def run_scenario(scenario: Scenario) -> list[str]:
     orders = [Order.model_validate(o) for o in json.loads((FIXTURES / "orders.json").read_text())]
     repo = OrderRepository(orders)
     policy = load_policy(FIXTURES / "policy.json")
-    service = ReturnsService(repo, policy, lambda: NOW)
+    service = ReturnsService(repo, policy, lambda: scenario.now)
     store = HandoffRepository()
     session = Session(session_id=f"EVAL-{scenario.name}", customer_id=scenario.customer_id)
-    agent = Agent(ScriptedModel(list(scenario.script)), build_registry(repo, service), store, lambda: NOW)
+    agent = Agent(ScriptedModel(list(scenario.script)), build_registry(repo, service), store, lambda: scenario.now)
 
     result = None
     for message in scenario.messages:

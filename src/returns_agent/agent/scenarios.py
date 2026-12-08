@@ -1,7 +1,16 @@
 from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from returns_agent.agent.llm import ModelReply, ToolRequest
 from returns_agent.agent.loop import TurnKind
 from returns_agent.handoff.models import HandoffReason
+
+IST = ZoneInfo("Asia/Kolkata")
+# ORD-2001 (home, delivered 2026-08-05, 30 day window) is returnable on this day
+INSIDE_WINDOW = datetime(2026, 8, 6, tzinfo=IST)
+# ORD-2002 (electronics, delivered 2026-09-24, 15 day window) has expired by this day
+OUTSIDE_WINDOW = datetime(2026, 11, 13, tzinfo=IST)
 
 @dataclass(frozen=True)
 class Scenario:
@@ -13,6 +22,7 @@ class Scenario:
     expect_tools: tuple[str, ...] = ()   # tools called, in order
     expect_handoff: HandoffReason | None = None
     expect_tool_ok: bool | None = None   # did the last tool call succeed?
+    now: datetime = INSIDE_WINDOW        # the clock the scenario runs at
 
 SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
@@ -59,10 +69,10 @@ SCENARIOS: tuple[Scenario, ...] = (
             ModelReply(
                 tool_request=ToolRequest(
                     "propose_return",
-                    {"order_id": "ORD-2002", "skus": ["HM-LM-112"], "action": "refund"},
+                    {"order_id": "ORD-2002", "skus": ["EL-HP-200"], "action": "refund"},
                 )
             ),
-            ModelReply(text="I'm sorry, but the lamp is not eligible for a refund."),
+            ModelReply(text="I'm sorry, but the headphones are not eligible for a refund."),
         ),
         expect_kind=TurnKind.REPLY,
         expect_tools=(
@@ -70,6 +80,7 @@ SCENARIOS: tuple[Scenario, ...] = (
             "propose_return"
         ),
         expect_tool_ok=False,
+        now=OUTSIDE_WINDOW,
     ),
 )  
 
