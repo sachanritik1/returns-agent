@@ -61,6 +61,16 @@ The model in the evals is a `ScriptedModel`, so they test the guardrails around 
 - **Handoff detection by regex.** Cheap and predictable, but it misses unusual phrasings. A classifier would be the upgrade.
 - **Not done:** exchanges for different items, clearance and opened-item rules, quantities in an order.
 
+## Running with a real model (OpenRouter)
+
+```bash
+uv add httpx                # one time: the HTTP client moves from dev to main dependencies
+cp .env.example .env        # then fill in OPENROUTER_API_KEY and OPENROUTER_MODEL
+uv run --env-file .env python -m returns_agent.agent.run_evals
+```
+
+`.env` is git-ignored. Settings are read in `returns_agent/config.py`, and the API key is hidden from `repr` so it cannot leak into logs.
+
 ## Development
 
 ```bash
