@@ -68,7 +68,7 @@ cp .env.example .env        # then fill in OPENROUTER_API_KEY and OPENROUTER_MOD
 uv run --env-file .env python -m returns_agent.agent.run_evals --real --runs 3
 ```
 
-With `--real` the log shows every tool call and the reason for any handoff; add `--verbose` to see the full request and response JSON of each model call (the API key is never logged). `--real` ignores the scripted replies and lets the real model choose the tools. Use `--runs N` to repeat each scenario (the model is not deterministic) and `--only text` to run one scenario and save cost. The adapter in `agent/openrouter.py` uses only the standard library. If the model API fails, the agent hands off to a human (`UNEXPECTED_FAILURE`).
+With `--real` the log shows every tool call and the reason for any handoff; add `--verbose` to see the full request and response JSON of each model call (the API key is never logged). Add `--save` to append every run to `eval_runs/<timestamp>.jsonl` (git-ignored): one JSON line per run with the model, pass/fail, problems, transcript and tool calls, so you can compare models and prompts over time. `--real` ignores the scripted replies and lets the real model choose the tools. Use `--runs N` to repeat each scenario (the model is not deterministic) and `--only text` to run one scenario and save cost. The adapter in `agent/openrouter.py` uses only the standard library. If the model API fails, the agent hands off to a human (`UNEXPECTED_FAILURE`).
 
 `.env` is git-ignored. Settings are read in `returns_agent/config.py`, and the API key is hidden from `repr` so it cannot leak into logs.
 

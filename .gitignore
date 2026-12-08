@@ -13,3 +13,6 @@ wheels/
 .env
 .env.*
 !.env.example
+
+# Eval run history (local)
+eval_runs/
