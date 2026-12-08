@@ -6,13 +6,17 @@ allowed* and *who it is for*.
 
 ## Design
 
+The agent can only call three tools. There is deliberately no "confirm" tool.
+
 | Tool | Notes |
 |---|---|
-| `list_recent_orders` | Customer ID comes from the authenticated session, never the model |
-| `get_order` | Same authorization enforced inside the tool |
-| `check_eligibility` | Return window applied in deterministic code, not by the LLM |
-| `create_return` | Idempotent; the system asks the customer to confirm before it runs |
-| `handoff_to_human` | Triggered by code (failures, turn limits, customer request) with structured facts, summary and transcript |
+| `list_recent_orders` | Customer ID comes from the session, never from the model |
+| `get_order` | Same authorization enforced inside the repository |
+| `propose_return` | Checks eligibility in plain code and stores a proposal. Does not create the return |
+
+Confirmation is a button, not a tool: the customer's click calls `POST /returns/confirm`.
+Handoff to a human is triggered by code, not by the model (customer asks for a person,
+an unexpected error, repeated rejections of the same request, too many model calls in one turn).
 
 ## Project layout
 
@@ -27,17 +31,35 @@ src/returns_agent/
   conversation/      Session, Message, ToolCall: what happened in one conversation
   handoff/           triggers, request-for-a-person detection, record, store, handoff_to_human
   api/               FastAPI: app, schemas, error handlers, auth dependency
+  agent/             LanguageModel protocol, ScriptedModel, tools, the loop, eval scenarios and runner
 tests/               mirrors src/, fixtures in tests/fixtures
 ```
 
-## Build order
+## Key decisions
 
-1. Models, policy and fixtures (done)
-2. `check_eligibility` in plain Python, with tests
-3. FastAPI endpoints for the tools
-4. `create_return` with idempotency and confirmation step
-5. Connect the LLM
-6. Evals: does the agent pick the right action?
+- **Rules in code, not in the prompt.** Return windows, ownership and confirmation are enforced by deterministic code, so a clever customer message cannot talk the model past them.
+- **`customer_id` is never a tool argument.** It is injected from the session, and tool arguments reject unknown fields. A missing order and someone else's order give the same error, so nothing leaks.
+- **Propose, then confirm.** The model can only propose. Confirm is idempotent (same customer, order, SKUs and action returns the same return) and runs under one lock, so a double click or two simultaneous requests create one return.
+- **Handoff has priority rules.** Customer request beats unexpected failure beats repeated rejections. Handing off twice returns the same handoff.
+- **Expected vs unexpected errors.** Not-eligible, unknown SKU and not-found go back to the model as normal tool results. Anything else hands off.
+
+## Evals
+
+```bash
+uv run python -m returns_agent.agent.run_evals
+```
+
+Eight scenarios (normal return, expired window, missing order, someone else's order, asking for a human, changing their mind, prompt injection, three rejections). Each checks the outcome, the tools called, the error and the handoff reason, and prints PASS or FAIL.
+
+The model in the evals is a `ScriptedModel`, so they test the guardrails around the model, not how well a real model picks actions.
+
+## Trade-offs and what I would do next
+
+- **Real model.** The loop talks to a `LanguageModel` protocol. Plugging in a real LLM and running the same scenarios against it, with several runs per scenario, is the next step.
+- **In-memory storage.** Sessions, proposals and handoffs live in memory and one process lock protects confirm. With a database I would lock the row or use a unique constraint on the idempotency key.
+- **No cancel.** After "never mind" a proposal stays pending until it expires. I would add `POST /returns/cancel`.
+- **Handoff detection by regex.** Cheap and predictable, but it misses unusual phrasings. A classifier would be the upgrade.
+- **Not done:** exchanges for different items, clearance and opened-item rules, quantities in an order.
 
 ## Development
 
