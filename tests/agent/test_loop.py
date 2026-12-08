@@ -239,3 +239,15 @@ def test_model_failure_hands_off(
     assert result.kind == TurnKind.HANDED_OFF
     assert result.handoff_id is not None
     assert store.get(result.handoff_id).reason == HandoffReason.UNEXPECTED_FAILURE
+
+
+def test_model_failure_is_logged_with_its_cause(
+    session: Session,
+    registry: dict[str, ToolSpec],
+    store: HandoffRepository,
+    clock: MutableClock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    Agent(BrokenModel(), registry, store, clock).handle_message(session, "hi")
+
+    assert "model API down" in caplog.text

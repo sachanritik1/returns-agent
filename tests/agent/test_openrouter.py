@@ -227,3 +227,22 @@ def test_unreachable_server_becomes_model_error(registry: dict[str, ToolSpec]) -
 
     with pytest.raises(ModelError):
         ask(OpenRouterModel(settings, registry), registry, Session("S", "CUS-221"))
+
+
+# --- logging ----------------------------------------------------------------
+
+
+def test_response_and_errors_are_logged_without_the_key(
+    registry: dict[str, ToolSpec], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("DEBUG", logger="returns_agent.agent.openrouter")
+    good = FakeSend(completion({"content": "Which order?"}))
+    ask(make_model(registry, good), registry, Session("S", "CUS-221"))
+    bad = FakeSend({"error": {"message": "rate limited"}})
+    with pytest.raises(ModelError):
+        ask(make_model(registry, bad), registry, Session("S", "CUS-221"))
+
+    text = caplog.text
+    assert "model response" in text and "Which order?" in text
+    assert "rate limited" in text  # the raw error body is kept, so we can see why it failed
+    assert "sk-or-test-123" not in text

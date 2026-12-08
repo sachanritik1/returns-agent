@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,6 +16,8 @@ from returns_agent.handoff.models import HandoffReason
 from returns_agent.handoff.triggers import check_handoff
 from returns_agent.handoff.service import handoff_to_human
 from returns_agent.agent.tools import ProposeReturnArgs, run_tool
+
+logger = logging.getLogger(__name__)
 
 MAX_MODEL_CALLS = 6  # per customer message
 
@@ -59,6 +62,7 @@ class Agent:
             try:
                 reply = self._model.reply(session.transcript, session.tool_calls, list(self._registry))
             except Exception:  # the model is a network call: any failure here is unexpected
+                logger.exception("model call failed, handing off")
                 return self._hand_off(session, HandoffReason.UNEXPECTED_FAILURE)
 
             if reply.text is not None:
@@ -76,8 +80,10 @@ class Agent:
                     tool_call = run_tool(self._registry, session, reply.tool_request)
                 except Exception:
                     # not one of the normal "no" answers: a person should look at it
+                    logger.exception("tool %s crashed, handing off", reply.tool_request.name)
                     return self._hand_off(session, HandoffReason.UNEXPECTED_FAILURE)
 
+                logger.info("tool %s ok=%s result=%s", tool_call.name, tool_call.ok, tool_call.result)
                 session.add_tool_call(
                     name=tool_call.name,
                     arguments=tool_call.arguments,
@@ -103,6 +109,7 @@ class Agent:
         session.record_rejection(args.order_id, args.skus, args.action)
 
     def _hand_off(self, session: Session, reason: HandoffReason) -> TurnResult:
+        logger.info("handing off to a human: %s", reason.value)
         handoff_to_human(session, reason, self._store, self._clock())
         return self._handed_off(session)
 
