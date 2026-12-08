@@ -35,6 +35,7 @@ class ToolSpec:
     name: str
     args_model: type[StrictArgs]
     run: Callable[[Session, Any], Any]
+    description: str = ""  # shown to the model so it knows when to use the tool
 
 
 def build_registry(repo: OrderRepository, service: ReturnsService) -> dict[str, ToolSpec]:
@@ -60,9 +61,26 @@ def build_registry(repo: OrderRepository, service: ReturnsService) -> dict[str, 
 
 
     return {
-        "get_order": ToolSpec("get_order", GetOrderArgs, get_order),
-        "list_recent_orders": ToolSpec("list_recent_orders", ListRecentOrdersArgs, list_recent_orders),
-        "propose_return": ToolSpec("propose_return", ProposeReturnArgs, propose_return)
+        "get_order": ToolSpec(
+            "get_order",
+            GetOrderArgs,
+            get_order,
+            "Look up one of the customer's orders by order id: items, status and delivery date.",
+        ),
+        "list_recent_orders": ToolSpec(
+            "list_recent_orders",
+            ListRecentOrdersArgs,
+            list_recent_orders,
+            "List the customer's most recent orders, newest first. Use when they do not know the order id.",
+        ),
+        "propose_return": ToolSpec(
+            "propose_return",
+            ProposeReturnArgs,
+            propose_return,
+            "Check eligibility and prepare a return or exchange for items of one order. "
+            "This only PROPOSES: nothing is returned until the customer presses Confirm. "
+            "Tell the customer to press Confirm after a successful proposal.",
+        ),
     }
 
 def failed(request: ToolRequest, message: str) -> ToolCall:

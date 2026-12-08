@@ -192,3 +192,7 @@ def test_proposal_without_skus_is_rejected(
     assert call.ok is False
     assert "skus" in call.result["error"]
     assert session.pending_proposal_id is None
+
+
+def test_every_tool_has_a_description(registry: dict[str, ToolSpec]) -> None:
+    assert all(spec.description for spec in registry.values())

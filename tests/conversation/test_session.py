@@ -90,3 +90,14 @@ def test_clear_pending_proposal_forgets_the_id(session: Session) -> None:
     session.clear_pending_proposal()
 
     assert session.pending_proposal_id is None
+
+
+def test_tool_call_remembers_how_many_messages_came_before() -> None:
+    session = Session(session_id="S-1", customer_id="CUS-221")
+    session.add_message(Role.CUSTOMER, "hi", NOW)
+    session.add_tool_call("get_order", {"order_id": "ORD-2001"}, ok=True)
+    session.add_message(Role.AGENT, "here you go", NOW)
+    session.add_message(Role.CUSTOMER, "thanks", NOW)
+    session.add_tool_call("list_recent_orders", {}, ok=True)
+
+    assert [c.after_messages for c in session.tool_calls] == [1, 3]

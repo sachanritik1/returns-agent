@@ -22,7 +22,15 @@ class Session:
         self.transcript.append(Message(role=role, text=text, at=at))
 
     def add_tool_call(self, name: str, arguments: dict[str, Any], ok: bool, result : Any = None)-> None:
-        self.tool_calls.append(ToolCall(name=name, arguments=arguments, result=result, ok=ok))
+        self.tool_calls.append(
+            ToolCall(
+                name=name,
+                arguments=arguments,
+                result=result,
+                ok=ok,
+                after_messages=len(self.transcript),
+            )
+        )
 
     def record_rejection(self, order_id: str, skus: Sequence[str], action: Action) -> int:
         key = rejection_key(order_id=order_id, skus=skus, action=action)

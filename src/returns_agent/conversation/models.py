@@ -21,3 +21,6 @@ class ToolCall(BaseModel):
     arguments: dict[str, Any]
     result: Any
     ok: bool
+    # How many transcript messages existed when this tool ran. Lets us put tool calls
+    # back in order between messages when we rebuild the conversation for a real model.
+    after_messages: int = 0
