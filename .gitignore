@@ -16,3 +16,6 @@ wheels/
 
 # Eval run history (local)
 eval_runs/
+
+# LangGraph checkpoints from `python -m returns_agent.lc.app`
+checkpoints.sqlite*

@@ -10,6 +10,14 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "langchain>=1.5.3",
+    "langchain-core>=1.9.3",
+    "langchain-openai>=1.8.8",
+    "langchain-text-splitters>=1.2.0",
+    "langgraph>=1.3.2",
+    "langgraph-checkpoint-sqlite>=3.2.0",
+    "langsmith>=0.16.12",
+    "numpy>=2.5.5",
     "pydantic>=2.14.1",
     "uvicorn[standard]>=0.55.0",
 ]
