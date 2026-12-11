@@ -72,6 +72,20 @@ With `--real` the log shows every tool call and the reason for any handoff; add 
 
 `.env` is git-ignored. Settings are read in `returns_agent/config.py`, and the API key is hidden from `repr` so it cannot leak into logs.
 
+## Learning path: LangChain and LangGraph
+
+`challenges/` holds 14 test-driven challenges that migrate this agent to LangChain v1 and
+LangGraph v1 (chat models, tools with runtime context, structured output, graphs, guardrails as
+nodes, checkpoints, interrupts for the Confirm button, streaming, `create_agent` middleware, RAG,
+multi-agent, evals, production hardening) and finish with a capstone chat API. Start at
+[challenges/README.md](challenges/README.md). Interview preparation is in
+[challenges/INTERVIEW.md](challenges/INTERVIEW.md).
+
+```bash
+uv run pytest challenges/01_chat_models -v     # one challenge
+uv run python challenges/progress.py           # where am I?
+```
+
 ## Development
 
 ```bash
